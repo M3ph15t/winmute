@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Regellogik ohne echte Audiogeräte testen: dotnet run, Projekt tests -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <LangVersion>12.0</LangVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\Kern\Audio.cs" />
+    <Compile Include="..\Kern\Regeln.cs" />
+    <Compile Include="..\Kern\Regelwerk.cs" />
+    <Compile Remove="wechsel\**" />
+  </ItemGroup>
+</Project>

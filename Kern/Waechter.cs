@@ -1,0 +1,187 @@
+// Hintergrunddienst (AutoMute.exe --watch): wartet auf Sperren, Standby, Gerätewechsel usw.
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Windows.Threading;
+using Microsoft.Win32;
+
+namespace AutoMute.Kern
+{
+    public static class Waechter
+    {
+        public const string MutexName = @"Local\AutoMuteWatcher";
+        public const string BeendenName = @"Local\AutoMuteWatcherBeenden";
+
+        public static bool Laeuft()
+        {
+            try { using var m = Mutex.OpenExisting(MutexName); return true; }
+            catch { return false; }
+        }
+
+        public static bool BeendenAnfordern()
+        {
+            try { using var ev = EventWaitHandle.OpenExisting(BeendenName); ev.Set(); return true; }
+            catch { return false; }
+        }
+
+        public static int Start()
+        {
+            using var mutex = new Mutex(true, MutexName, out bool neu);
+            if (!neu) return 0; // läuft schon
+            using var beenden = new EventWaitHandle(false, EventResetMode.AutoReset, BeendenName);
+
+            var audio = new Audio();
+            var sys = new EchterSystemZustand { GesperrtBekannt = null };
+            var werk = new Regelwerk(audio, sys);
+            werk.Konfiguration = LadeSicher(null);
+
+            var namen = new ConcurrentDictionary<string, string>();
+            var zustand = new Dictionary<string, int>();
+            var standard = new Dictionary<Fluss, string>();
+            try
+            {
+                foreach (var g in audio.Geraete(false)) { namen[g.Id] = g.Name; zustand[g.Id] = g.Status; }
+                standard[Fluss.Wiedergabe] = audio.StandardId(Fluss.Wiedergabe);
+                standard[Fluss.Aufnahme] = audio.StandardId(Fluss.Aufnahme);
+            }
+            catch (Exception ex) { Protokoll.Schreibe("Geräteliste beim Start nicht lesbar: " + ex.Message); }
+
+            string Name(string id)
+            {
+                if (id == null) return null;
+                if (namen.TryGetValue(id, out var n)) return n;
+                n = audio.Name(id);
+                if (n != null) namen[id] = n;
+                return n;
+            }
+
+            // Arbeits-Thread: Audio-Rückrufe dürfen nicht blockieren, daher Warteschlange.
+            var schlange = new BlockingCollection<Action>();
+            var arbeiter = new Thread(() =>
+            {
+                foreach (var job in schlange.GetConsumingEnumerable())
+                    try { job(); } catch (Exception ex) { Protokoll.Schreibe("Fehler: " + ex.Message); }
+            }) { IsBackground = true, Name = "AutoMute-Arbeiter" };
+            arbeiter.SetApartmentState(ApartmentState.MTA);
+            arbeiter.Start();
+
+            void Verarbeite(Ereignis e)
+            {
+                try { werk.Verarbeite(e); }
+                catch (Exception ex) { Protokoll.Schreibe($"{e.Beschreibung} -> Fehler: {ex.Message}"); }
+            }
+
+            Audio.Beobachter beobachter = null;
+            try
+            {
+                beobachter = new Audio.Beobachter();
+                beobachter.StandardGeaendert += (fluss, id) => schlange.Add(() =>
+                {
+                    standard.TryGetValue(fluss, out var alt);
+                    if (alt == id) return;
+                    standard[fluss] = id;
+                    Verarbeite(new Ereignis
+                    {
+                        Typ = AusloeserTyp.StandardGeaendert, Fluss = fluss,
+                        GeraetId = id, GeraetName = Name(id), VorherId = alt, VorherName = Name(alt)
+                    });
+                });
+                beobachter.StatusGeaendert += (id, st) => schlange.Add(() =>
+                {
+                    bool bekannt = zustand.TryGetValue(id, out int alt);
+                    zustand[id] = st;
+                    bool warAktiv = bekannt && alt == Audio.StatusAktiv, istAktiv = st == Audio.StatusAktiv;
+                    if (warAktiv == istAktiv) return;
+                    if (!bekannt && !istAktiv) return;
+                    Verarbeite(new Ereignis
+                    {
+                        Typ = istAktiv ? AusloeserTyp.GeraetVerbunden : AusloeserTyp.GeraetGetrennt,
+                        Fluss = audio.FlussVon(id), GeraetId = id, GeraetName = Name(id)
+                    });
+                });
+            }
+            catch (Exception ex) { Protokoll.Schreibe("Audio-Benachrichtigungen nicht verfügbar: " + ex.Message); }
+
+            // Sperren/Standby direkt im Ereignis verarbeiten, damit die Stummschaltung vor dem Schlafen fertig ist.
+            bool? letzterAkku = sys.AmAkku;
+            SessionSwitchEventHandler sitzung = (s, e) =>
+            {
+                if (e.Reason == SessionSwitchReason.SessionLock) { sys.GesperrtBekannt = true; Verarbeite(new Ereignis { Typ = AusloeserTyp.Gesperrt }); }
+                else if (e.Reason == SessionSwitchReason.SessionUnlock) { sys.GesperrtBekannt = false; Verarbeite(new Ereignis { Typ = AusloeserTyp.Entsperrt }); }
+            };
+            PowerModeChangedEventHandler energie = (s, e) =>
+            {
+                if (e.Mode == PowerModes.Suspend) Verarbeite(new Ereignis { Typ = AusloeserTyp.Standby });
+                else if (e.Mode == PowerModes.Resume) Verarbeite(new Ereignis { Typ = AusloeserTyp.Aufgewacht });
+                else if (e.Mode == PowerModes.StatusChange)
+                {
+                    var akku = sys.AmAkku;
+                    if (akku != null && akku != letzterAkku)
+                    {
+                        if (letzterAkku != null) Verarbeite(new Ereignis { Typ = akku == true ? AusloeserTyp.AufAkku : AusloeserTyp.AufNetz });
+                        letzterAkku = akku;
+                    }
+                }
+            };
+            SystemEvents.SessionSwitch += sitzung;
+            SystemEvents.PowerModeChanged += energie;
+
+            // Regeldatei beobachten und bei Änderung neu laden.
+            Timer neuLaden = null;
+            neuLaden = new Timer(_ =>
+            {
+                var k = LadeSicher(werk.Konfiguration);
+                if (!ReferenceEquals(k, werk.Konfiguration))
+                {
+                    werk.Konfiguration = k;
+                    Protokoll.Schreibe($"Regeln neu geladen – {k.Regeln.Count(r => r.Aktiv)} von {k.Regeln.Count} aktiv");
+                }
+            }, null, Timeout.Infinite, Timeout.Infinite);
+            Directory.CreateDirectory(Pfade.Ordner);
+            using var fsw = new FileSystemWatcher(Pfade.Ordner) { NotifyFilter = NotifyFilters.FileName | NotifyFilters.LastWrite | NotifyFilters.Size };
+            void Geaendert(object s, FileSystemEventArgs e)
+            {
+                if (string.Equals(e.Name, "regeln.json", StringComparison.OrdinalIgnoreCase)) neuLaden.Change(400, Timeout.Infinite);
+            }
+            fsw.Changed += Geaendert; fsw.Created += Geaendert; fsw.Renamed += (s, e) => Geaendert(s, e);
+            fsw.EnableRaisingEvents = true;
+
+            var k0 = werk.Konfiguration;
+            Protokoll.Schreibe($"Watcher gestartet – {k0.Regeln.Count(r => r.Aktiv)} von {k0.Regeln.Count} Regeln aktiv");
+            schlange.Add(() => Verarbeite(new Ereignis { Typ = AusloeserTyp.WaechterStart }));
+
+            var dispatcher = Dispatcher.CurrentDispatcher;
+            var warter = new Thread(() => { beenden.WaitOne(); dispatcher.InvokeShutdown(); }) { IsBackground = true };
+            warter.Start();
+            Dispatcher.Run();
+
+            SystemEvents.SessionSwitch -= sitzung;
+            SystemEvents.PowerModeChanged -= energie;
+            beobachter?.Dispose();
+            schlange.CompleteAdding();
+            arbeiter.Join(3000);
+            neuLaden.Dispose();
+            Protokoll.Schreibe("Watcher beendet");
+            return 0;
+        }
+
+        /// <summary>Lädt regeln.json; bei Fehlern bleibt die bisherige Konfiguration (oder der Standard) aktiv.</summary>
+        static Konfiguration LadeSicher(Konfiguration bisher)
+        {
+            for (int versuch = 0; versuch < 3; versuch++)
+            {
+                try { return Konfiguration.Laden(Pfade.Regeln); }
+                catch (IOException) { Thread.Sleep(150); }
+                catch (Exception ex)
+                {
+                    Protokoll.Schreibe("regeln.json fehlerhaft, " + (bisher != null ? "bisherige Regeln bleiben aktiv" : "Standardregeln aktiv") + ": " + ex.Message);
+                    return bisher ?? Konfiguration.Standard();
+                }
+            }
+            return bisher ?? Konfiguration.Standard();
+        }
+    }
+}

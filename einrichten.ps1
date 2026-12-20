@@ -1,39 +1,48 @@
-﻿# einrichten.ps1 – baut AutoMute.exe und richtet die beiden geplanten Aufgaben für den
-# angemeldeten Benutzer ein (Ordner \AutoMute\ in der Aufgabenplanung).
+﻿# einrichten.ps1 – installiert AutoMute für den angemeldeten Benutzer:
+#   EXE nach %LOCALAPPDATA%\AutoMute, zwei geplante Aufgaben unter \AutoMute\, Startmenü-Eintrag „AutoMute“.
 #
-#   powershell -ExecutionPolicy Bypass -File einrichten.ps1               # bauen + einrichten
-#   powershell -ExecutionPolicy Bypass -File einrichten.ps1 -NurAnzeigen  # nur bauen, XML zeigen
-#   powershell -ExecutionPolicy Bypass -File einrichten.ps1 -Entfernen    # Aufgaben löschen
+#   powershell -ExecutionPolicy Bypass -File einrichten.ps1                     # bauen (.NET 8 SDK) + einrichten
+#   powershell -ExecutionPolicy Bypass -File einrichten.ps1 -Exe .\AutoMute.exe # Release-EXE einrichten, ohne zu bauen
+#   powershell -ExecutionPolicy Bypass -File einrichten.ps1 -NurAnzeigen        # nur die Aufgaben-XML zeigen
+#   powershell -ExecutionPolicy Bypass -File einrichten.ps1 -Entfernen          # Aufgaben + Startmenü-Eintrag löschen
 #
-# Ziel der EXE: %LOCALAPPDATA%\AutoMute (änderbar mit -Ziel). Lehnt Windows das Anlegen der
-# Ereignis-Aufgabe ab, das Skript einmal als Administrator starten.
+# Ein vorhandenes AutoMute (auch Version 1) wird abgelöst; Regeln und Protokoll bleiben erhalten.
+# Lehnt Windows das Anlegen der Ereignis-Aufgabe ab, das Skript einmal als Administrator starten.
 param(
+    [string]$Exe,
     [string]$Ziel = (Join-Path $env:LOCALAPPDATA 'AutoMute'),
     [switch]$NurAnzeigen,
     [switch]$Entfernen
 )
 $ErrorActionPreference = 'Stop'
+$zielExe = Join-Path $Ziel 'AutoMute.exe'
+$verknuepfung = Join-Path ([Environment]::GetFolderPath('Programs')) 'AutoMute.lnk'
+
+function AutoMute-Beenden {
+    # Version 2 beendet den Dienst sauber; Version 1 kennt --beenden nicht (sie würde nur stummschalten)
+    if ((Test-Path $zielExe) -and (Get-Item $zielExe).VersionInfo.FileMajorPart -ge 2) {
+        Start-Process $zielExe '--beenden' -Wait -ErrorAction SilentlyContinue
+        Start-Sleep -Milliseconds 800
+    }
+    foreach ($p in Get-Process AutoMute -ErrorAction SilentlyContinue) {
+        if ($p.MainWindowHandle -ne 0 -and $p.CloseMainWindow() -and $p.WaitForExit(5000)) { continue }
+        $p | Stop-Process -Force
+    }
+    Start-Sleep -Milliseconds 500
+}
 
 if ($Entfernen) {
-    foreach ($n in 'Watcher', 'Ereignis ist die Absicherung') {
-        schtasks /delete /tn "AutoMute\$n" /f 2>$null | Out-Null
-    }
-    Write-Host "Aufgaben entfernt. Den Ordner $Ziel kannst du von Hand löschen."
+    foreach ($n in 'Watcher', 'Ereignis ist die Absicherung') { schtasks /delete /tn "AutoMute\$n" /f 2>$null | Out-Null }
+    AutoMute-Beenden
+    Remove-Item $verknuepfung -ErrorAction SilentlyContinue
+    Write-Host "Aufgaben und Startmenü-Eintrag entfernt. Den Ordner $Ziel (Regeln, Protokoll) kannst du von Hand löschen."
     return
 }
 
-# 1. Bauen (csc.exe aus .NET Framework 4 ist in Windows enthalten)
-New-Item -ItemType Directory -Force -Path $Ziel | Out-Null
-$csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
-$exe = Join-Path $Ziel 'AutoMute.exe'
-& $csc /nologo /target:winexe /codepage:65001 "/out:$exe" (Join-Path $PSScriptRoot 'AutoMute.cs')
-if ($LASTEXITCODE -ne 0) { throw "Bauen fehlgeschlagen ($LASTEXITCODE)" }
-Write-Host "Gebaut: $exe"
-
-# 2. Aufgaben-XML für den aktuellen Benutzer
+# 1. Aufgaben-XML für den aktuellen Benutzer
 $benutzer = [Security.Principal.WindowsIdentity]::GetCurrent().Name
 $b = [Security.SecurityElement]::Escape($benutzer)
-$e = [Security.SecurityElement]::Escape($exe)
+$e = [Security.SecurityElement]::Escape($zielExe)
 $kopf = '<?xml version="1.0" encoding="UTF-16"?>' + "`n" + '<Task version="1.4" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">'
 $principal = "<Principals><Principal id=`"Author`"><UserId>$b</UserId><LogonType>InteractiveToken</LogonType><RunLevel>LeastPrivilege</RunLevel></Principal></Principals>"
 function Einstellungen([string]$mehrfach) {
@@ -50,7 +59,7 @@ function Einstellungen([string]$mehrfach) {
 }
 $watcher = @"
 $kopf
-  <RegistrationInfo><Description>Schaltet Lautsprecher und Mikrofon bei Sperren/Standby/Ruhezustand stumm (Hintergrundprozess).</Description></RegistrationInfo>
+  <RegistrationInfo><Description>AutoMute-Hintergrunddienst: wertet die Regeln aus (Sperren, Standby, Wechsel des Audiogeräts …).</Description></RegistrationInfo>
   <Triggers><LogonTrigger><UserId>$b</UserId></LogonTrigger></Triggers>
   $principal
 $(Einstellungen 'IgnoreNew')
@@ -60,7 +69,7 @@ $(Einstellungen 'IgnoreNew')
 $abfrage = [Security.SecurityElement]::Escape("<QueryList><Query Id=`"0`" Path=`"System`"><Select Path=`"System`">*[System[Provider[@Name='Microsoft-Windows-Kernel-Power'] and (EventID=42 or EventID=506)]]</Select></Query></QueryList>")
 $ereignis = @"
 $kopf
-  <RegistrationInfo><Description>Schaltet Lautsprecher und Mikrofon bei Sperren/Standby/Ruhezustand stumm (Absicherung per Ereignis).</Description></RegistrationInfo>
+  <RegistrationInfo><Description>AutoMute-Absicherung: ruft beim Sperren und bei Standby/Ruhezustand „AutoMute.exe Aufgabe“ auf.</Description></RegistrationInfo>
   <Triggers>
     <SessionStateChangeTrigger><StateChange>SessionLock</StateChange><UserId>$b</UserId></SessionStateChangeTrigger>
     <EventTrigger><Subscription>$abfrage</Subscription></EventTrigger>
@@ -70,19 +79,49 @@ $(Einstellungen 'Parallel')
   <Actions Context="Author"><Exec><Command>$e</Command><Arguments>Aufgabe</Arguments></Exec></Actions>
 </Task>
 "@
-
 if ($NurAnzeigen) { $watcher; ''; $ereignis; return }
 
-# 3. Anlegen (schtasks liest die XML-Datei als UTF-16)
+# 2. EXE beschaffen: vorgegeben oder bauen
+if (-not $Exe) {
+    if (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) {
+        throw "Zum Bauen fehlt das .NET 8 SDK. Alternative: AutoMute.exe aus den GitHub-Releases laden und mit -Exe angeben."
+    }
+    & dotnet publish (Join-Path $PSScriptRoot 'AutoMute.csproj') -c Release -p:Einzeldatei=true -o (Join-Path $PSScriptRoot 'ausgabe') --nologo
+    if ($LASTEXITCODE -ne 0) { throw "Bauen fehlgeschlagen ($LASTEXITCODE)" }
+    $Exe = Join-Path $PSScriptRoot 'ausgabe\AutoMute.exe'
+}
+$Exe = (Resolve-Path $Exe).Path
+if ((Get-Item $Exe).VersionInfo.FileMajorPart -lt 2) { throw "$Exe ist keine AutoMute-Version 2." }
+
+# 3. Altes AutoMute beenden, kopieren
+AutoMute-Beenden
+New-Item -ItemType Directory -Force -Path $Ziel | Out-Null
+Copy-Item $Exe $zielExe -Force
+Write-Host "Installiert: $zielExe ($((Get-Item $zielExe).VersionInfo.FileVersion))"
+
+# 4. Aufgaben anlegen (schtasks liest die XML-Datei als UTF-16)
 $tmp = Join-Path ([IO.Path]::GetTempPath()) ('automute-' + [guid]::NewGuid())
 New-Item -ItemType Directory -Path $tmp | Out-Null
 try {
     foreach ($a in @(@{ Name = 'Watcher'; Xml = $watcher }, @{ Name = 'Ereignis ist die Absicherung'; Xml = $ereignis })) {
         $datei = Join-Path $tmp 'aufgabe.xml'
         [IO.File]::WriteAllText($datei, $a.Xml, [Text.Encoding]::Unicode)
-        schtasks /create /tn "AutoMute\$($a.Name)" /xml $datei /f
+        schtasks /create /tn "AutoMute\$($a.Name)" /xml $datei /f | Out-Null
         if ($LASTEXITCODE -ne 0) { throw "Aufgabe '$($a.Name)' ließ sich nicht anlegen – als Administrator erneut versuchen." }
+        Write-Host "Aufgabe: \AutoMute\$($a.Name)"
     }
 } finally { Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue }
+
+# 5. Startmenü-Eintrag (öffnet die Einstellungen)
+$sh = New-Object -ComObject WScript.Shell
+$v = $sh.CreateShortcut($verknuepfung)
+$v.TargetPath = $zielExe; $v.WorkingDirectory = $Ziel
+$v.Description = 'AutoMute – Regeln fürs automatische Stummschalten'
+$v.Save()
+Write-Host "Startmenü: AutoMute"
+
+# 6. Dienst starten
 schtasks /run /tn 'AutoMute\Watcher' | Out-Null
-Write-Host "Fertig. Test: Rechner sperren (Win+L), danach $Ziel\automute.log ansehen."
+Start-Sleep -Seconds 2
+if (Get-Process AutoMute -ErrorAction SilentlyContinue) { Write-Host 'Dienst läuft.' } else { Write-Warning "Dienst läuft nicht – $Ziel\automute.log ansehen." }
+Write-Host "Fertig. Regeln einstellen: Startmenü „AutoMute“. Test: Rechner sperren (Win+L), danach Seite „Protokoll“."

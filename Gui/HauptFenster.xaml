@@ -1,0 +1,42 @@
+<ui:FluentWindow x:Class="AutoMute.Gui.HauptFenster"
+                 xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                 xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+                 xmlns:local="clr-namespace:AutoMute.Gui"
+                 Title="AutoMute"
+                 Icon="pack://application:,,,/AutoMute.ico"
+                 Width="1080" Height="760" MinWidth="780" MinHeight="520"
+                 WindowStartupLocation="CenterScreen"
+                 ExtendsContentIntoTitleBar="True"
+                 WindowBackdropType="Mica"
+                 WindowCornerPreference="Round">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <ui:TitleBar Grid.Row="0" Title="AutoMute">
+            <ui:TitleBar.Icon>
+                <ui:ImageIcon Source="pack://application:,,,/AutoMute.ico" />
+            </ui:TitleBar.Icon>
+        </ui:TitleBar>
+
+        <ui:NavigationView x:Name="Navigation" Grid.Row="1"
+                           PaneDisplayMode="Left"
+                           IsBackButtonVisible="Collapsed"
+                           IsPaneToggleVisible="False"
+                           OpenPaneLength="220">
+            <ui:NavigationView.MenuItems>
+                <ui:NavigationViewItem Content="Regeln" Icon="{ui:SymbolIcon Flash24}" TargetPageType="{x:Type local:RegelnSeite}" />
+                <ui:NavigationViewItem Content="Geräte" Icon="{ui:SymbolIcon Speaker224}" TargetPageType="{x:Type local:GeraeteSeite}" />
+                <ui:NavigationViewItem Content="Protokoll" Icon="{ui:SymbolIcon DocumentBulletList24}" TargetPageType="{x:Type local:ProtokollSeite}" />
+            </ui:NavigationView.MenuItems>
+            <ui:NavigationView.FooterMenuItems>
+                <ui:NavigationViewItem Content="Dienst und Info" Icon="{ui:SymbolIcon Info24}" TargetPageType="{x:Type local:InfoSeite}" />
+            </ui:NavigationView.FooterMenuItems>
+        </ui:NavigationView>
+
+        <ui:ContentDialogHost x:Name="Dialoge" Grid.Row="0" Grid.RowSpan="2" />
+    </Grid>
+</ui:FluentWindow>
