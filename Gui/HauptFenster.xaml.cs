@@ -26,6 +26,7 @@ namespace AutoMute.Gui
                 {
                     "geraete" or "geraetealle" => typeof(GeraeteSeite),
                     "protokoll" => typeof(ProtokollSeite),
+                    "kopfhoerer" or "kopfhoereralle" => typeof(KopfhoererSeite),
                     "info" => typeof(InfoSeite),
                     _ => typeof(RegelnSeite),
                 });

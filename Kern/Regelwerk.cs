@@ -138,7 +138,48 @@ namespace AutoMute.Kern
                 }
                 else Log($"{r.Name}: {e.Beschreibung} -> {FuehreAus(r, e)}");
             }
+            try { FreigabeAnwenden(e); }
+            catch (Exception ex) { Log($"Freigabe: {e.Beschreibung} -> Fehler: {ex.Message}"); }
             return verzoegert;
+        }
+
+        /// <summary>Sperren, Standby und der Aufruf durch die Aufgabenplanung schalten auch freigegebene Geräte stumm.</summary>
+        bool FreigabenSchuetzen(Ereignis e) =>
+            e != null && e.Typ is not (AusloeserTyp.Gesperrt or AusloeserTyp.Standby or AusloeserTyp.Aufruf) && !_sys.Gesperrt;
+
+        /// <summary>
+        /// Freigegebene Ausgabegeräte: beim Verbinden Ton an, beim Trennen wieder stumm; auf Wunsch auch nach dem
+        /// Entsperren bzw. beim Start des Dienstes. Läuft nach den Regeln desselben Ereignisses.
+        /// </summary>
+        void FreigabeAnwenden(Ereignis e)
+        {
+            var k = Konfiguration;
+            if (k.Freigaben.Count == 0) return;
+
+            if (e.Typ == AusloeserTyp.GeraetGetrennt)
+            {
+                if (e.Fluss == Fluss.Aufnahme || !k.IstFreigegeben(e.GeraetName)) return;
+                bool ok = _audio.SetzeStumm(e.GeraetId, true);
+                Log($"Freigabe: {e.Beschreibung} -> " + (ok ? "wieder stummgeschaltet" : "Gerät nicht mehr ansprechbar – wird beim nächsten Verbinden neu geschaltet"));
+                return;
+            }
+
+            bool verbunden = e.Typ == AusloeserTyp.GeraetVerbunden && e.Fluss != Fluss.Aufnahme && k.IstFreigegeben(e.GeraetName);
+            bool wieder = k.FreigabeNachEntsperren && e.Typ is AusloeserTyp.Entsperrt or AusloeserTyp.Aufgewacht or AusloeserTyp.WaechterStart;
+            if (!verbunden && !wieder) return;
+            if (_sys.Gesperrt)
+            {
+                if (verbunden) Log($"Freigabe: {e.Beschreibung} -> Rechner ist gesperrt, bleibt stumm");
+                return;
+            }
+
+            var ziele = verbunden
+                ? new List<(string Id, string Name)> { (e.GeraetId, e.GeraetName) }
+                : _audio.Geraete(true).Where(g => g.Fluss == Fluss.Wiedergabe && g.Stumm != false && k.IstFreigegeben(g.Name))
+                        .Select(g => (g.Id, g.Name)).ToList();
+            if (ziele.Count == 0) return;
+            var an = ziele.Where(z => _audio.SetzeStumm(z.Id, false)).Select(z => z.Name).ToList();
+            Log($"Freigabe: {e.Beschreibung} -> " + (an.Count > 0 ? "Ton an: " + string.Join(", ", an) : "Stummschaltung ließ sich nicht aufheben"));
         }
 
         public static bool NamePasst(string name, string filter)
@@ -260,8 +301,22 @@ namespace AutoMute.Kern
                         case AktionTyp.StummAufheben:
                         {
                             var ids = Ziele(a, e);
+                            var ausgelassen = new List<string>();
+                            var k = Konfiguration;
+                            // Freigegebene Ausgabegeräte bleiben bei Sammel-Zielen an (außer Sperren/Standby/Aufgabenplanung)
+                            if (a.Typ == AktionTyp.Stumm && k.Freigaben.Count > 0 && a.Ziel is Ziel.Alle or Ziel.AlleWiedergabe or Ziel.StandardWiedergabe
+                                && FreigabenSchuetzen(e))
+                            {
+                                foreach (var id in ids.ToList())
+                                {
+                                    string name = _audio.Name(id);
+                                    if (k.IstFreigegeben(name) && _audio.FlussVon(id) == Fluss.Wiedergabe) { ids.Remove(id); ausgelassen.Add(name); }
+                                }
+                            }
                             int n = ids.Count(id => _audio.SetzeStumm(id, a.Typ == AktionTyp.Stumm));
-                            teile.Add(a.Typ == AktionTyp.Stumm ? $"{n} Gerät(e) stummgeschaltet" : $"Stummschaltung bei {n} Gerät(en) aufgehoben");
+                            string t = a.Typ == AktionTyp.Stumm ? $"{n} Gerät(e) stummgeschaltet" : $"Stummschaltung bei {n} Gerät(en) aufgehoben";
+                            if (ausgelassen.Count > 0) t += $" (freigegeben, bleibt an: {string.Join(", ", ausgelassen)})";
+                            teile.Add(t);
                             break;
                         }
                         case AktionTyp.Lautstaerke:

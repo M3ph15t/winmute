@@ -30,6 +30,7 @@
             <ui:NavigationView.MenuItems>
                 <ui:NavigationViewItem Content="Regeln" Icon="{ui:SymbolIcon Flash24}" TargetPageType="{x:Type local:RegelnSeite}" />
                 <ui:NavigationViewItem Content="Geräte" Icon="{ui:SymbolIcon Speaker224}" TargetPageType="{x:Type local:GeraeteSeite}" />
+                <ui:NavigationViewItem Content="Kopfhörer" Icon="{ui:SymbolIcon Headphones24}" TargetPageType="{x:Type local:KopfhoererSeite}" />
                 <ui:NavigationViewItem Content="Protokoll" Icon="{ui:SymbolIcon DocumentBulletList24}" TargetPageType="{x:Type local:ProtokollSeite}" />
             </ui:NavigationView.MenuItems>
             <ui:NavigationView.FooterMenuItems>

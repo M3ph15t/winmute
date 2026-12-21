@@ -279,6 +279,18 @@ namespace AutoMute.Kern
         public int Version { get; set; } = 1;
         public List<Regel> Regeln { get; set; } = new();
 
+        /// <summary>
+        /// Ausgabegeräte (genauer Name), die Ton haben dürfen, solange sie verbunden sind: Beim Verbinden wird ihre
+        /// Stummschaltung aufgehoben, beim Trennen wieder gesetzt. Regeln, die „alle“ bzw. das Standardgerät stummschalten,
+        /// lassen sie aus – außer beim Sperren, im Standby und beim Aufruf durch die Aufgabenplanung.
+        /// </summary>
+        public List<string> Freigaben { get; set; } = new();
+        /// <summary>Auch nach dem Entsperren und beim Start des Dienstes (Anmeldung) wieder Ton für verbundene freigegebene Geräte.</summary>
+        public bool FreigabeNachEntsperren { get; set; } = true;
+
+        public bool IstFreigegeben(string name) =>
+            !string.IsNullOrWhiteSpace(name) && Freigaben.Any(f => string.Equals(f?.Trim(), name.Trim(), StringComparison.OrdinalIgnoreCase));
+
         public static readonly JsonSerializerOptions JsonOptionen = new()
         {
             WriteIndented = true,

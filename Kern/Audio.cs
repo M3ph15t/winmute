@@ -17,6 +17,11 @@ namespace AutoMute.Kern
         public bool IstStandard { get; set; }
         public bool? Stumm { get; set; }
         public int? Lautstaerke { get; set; }      // 0..100
+        /// <summary>Bauform laut Treiber: 1 Lautsprecher, 3 Kopfhörer, 5 Headset, 9 Bildschirm (HDMI/DP) …</summary>
+        public int? Bauform { get; set; }
+        public bool IstKopfhoerer => Bauform is 3 or 5;
+        /// <summary>„Bluetooth“, „USB“ oder null (eingebaut, HDMI …) – aus den Treiberangaben des Geräts.</summary>
+        public string Anschluss { get; set; }
 
         public string StatusText => Status switch
         {
@@ -45,6 +50,15 @@ namespace AutoMute.Kern
         const int StatusAlle = 0xF;
         const int ClsctxAll = 23;
         static readonly PropertyKey PkeyFriendlyName = new PropertyKey(new Guid("a45c254e-df1c-4efd-8020-67d146a850e0"), 14);
+        static readonly PropertyKey PkeyBauform = new PropertyKey(new Guid("1da5d803-d492-4edd-8c23-e0c0ffee7f0e"), 0);
+        // Treiberangaben, an denen Bluetooth (BTHENUM, „AMD Bluetooth …“) bzw. USB zu erkennen ist
+        static readonly PropertyKey[] PkeysAnschluss =
+        {
+            new PropertyKey(new Guid("a45c254e-df1c-4efd-8020-67d146a850e0"), 24), // Enumerator
+            new PropertyKey(new Guid("b3f8fa53-0004-438e-9003-51a46e139bfc"), 2),
+            new PropertyKey(new Guid("b3f8fa53-0004-438e-9003-51a46e139bfc"), 6),
+            new PropertyKey(new Guid("b3f8fa53-0004-438e-9003-51a46e139bfc"), 39),
+        };
 
         static IMMDeviceEnumerator NeuerEnumerator() => (IMMDeviceEnumerator)new MMDeviceEnumeratorKlasse();
 
@@ -70,6 +84,8 @@ namespace AutoMute.Kern
                                 dev.GetId(out string id); g.Id = id ?? "";
                                 dev.GetState(out int st); g.Status = st;
                                 g.Name = NameVon(dev) ?? g.Id;
+                                g.Bauform = BauformVon(dev);
+                                g.Anschluss = AnschlussVon(dev);
                                 g.IstStandard = g.Id == (fluss == Fluss.Wiedergabe ? stdW : stdA);
                                 if (g.Aktiv)
                                 {
@@ -183,6 +199,45 @@ namespace AutoMute.Kern
                 try { return pv.vt == 31 /* VT_LPWSTR */ ? Marshal.PtrToStringUni(pv.p) : null; }
                 finally { PropVariantClear(ref pv); }
             }
+            finally { Marshal.ReleaseComObject(store); }
+        }
+
+        static string AnschlussVon(IMMDevice dev)
+        {
+            if (dev.OpenPropertyStore(0, out var store) != 0 || store == null) return null;
+            try
+            {
+                bool usb = false;
+                foreach (var k in PkeysAnschluss)
+                {
+                    var key = k;
+                    if (store.GetValue(ref key, out var pv) != 0) continue;
+                    try
+                    {
+                        string s = pv.vt == 31 ? Marshal.PtrToStringUni(pv.p) : null;
+                        if (s == null) continue;
+                        if (s.Contains("BTH", StringComparison.OrdinalIgnoreCase) || s.Contains("Bluetooth", StringComparison.OrdinalIgnoreCase)) return "Bluetooth";
+                        if (s.StartsWith("USB", StringComparison.OrdinalIgnoreCase) || s.Contains(".USB\\", StringComparison.OrdinalIgnoreCase)) usb = true;
+                    }
+                    finally { PropVariantClear(ref pv); }
+                }
+                return usb ? "USB" : null;
+            }
+            catch { return null; }
+            finally { Marshal.ReleaseComObject(store); }
+        }
+
+        static int? BauformVon(IMMDevice dev)
+        {
+            if (dev.OpenPropertyStore(0, out var store) != 0 || store == null) return null;
+            try
+            {
+                var key = PkeyBauform;
+                if (store.GetValue(ref key, out var pv) != 0) return null;
+                try { return pv.vt == 19 /* VT_UI4 */ ? (int)(pv.p.ToInt64() & 0xFFFFFFFF) : null; }
+                finally { PropVariantClear(ref pv); }
+            }
+            catch { return null; }
             finally { Marshal.ReleaseComObject(store); }
         }
 
