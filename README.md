@@ -53,23 +53,35 @@ Ton haben, gibt es die Seite **Kopfhörer** (siehe unten). Alternativ greift die
 die eingebauten Lautsprecher, wenn man die Bedingung „Standardgerät heißt … Wiedergabe“ mit einem Teil von
 deren Namen ergänzt (Seite **Geräte** zeigt alle Namen, mit Knopf zum Kopieren).
 
-### Kopfhörer freigeben (seit 2.1)
+### Kopfhörer freigeben (seit 2.1, überarbeitet in 2.2)
 
-Auf der Seite **Kopfhörer** wählt man Ausgabegeräte aus – etwa Bluetooth- oder Funk-Kopfhörer –, die Ton
-haben dürfen, solange sie verbunden sind. Alle anderen bleiben stumm.
+Auf der Seite **Kopfhörer** wählt man externe Ausgabegeräte aus – etwa Bluetooth- oder Funk-Kopfhörer –,
+die ihren Ton behalten. Grundsatz: Ein ausgewähltes Gerät ist nach dem Verbinden nicht stumm – außer, man
+hat es selbst stummgeschaltet. Alle anderen Geräte, etwa die eingebauten Lautsprecher, schalten die Regeln
+weiter stumm.
+
+Dafür merkt sich AutoMute, welche Geräte **es selbst** stummgeschaltet hat (`automute-stumm.txt` im
+Datenordner). AutoMute schaltet mit einer eigenen Kennung, die Windows bei jeder Änderung mitmeldet; schaltet
+jemand anders um (Lautstärkemischer, Taste am Headset, Geräteseite), gilt das als Einstellung des Benutzers.
 
 | Ereignis | Ausgewählte Geräte |
 |---|---|
-| werden verbunden | Stummschaltung wird aufgehoben (nicht bei gesperrtem Rechner) |
-| werden getrennt | wieder stumm, soweit Windows das Gerät dann noch anspricht – sonst beim nächsten Verbinden neu geschaltet |
+| werden verbunden | Ton bleibt, wie er ist; eine Stummschaltung durch AutoMute wird aufgehoben, eine eigene bleibt (nicht bei gesperrtem Rechner) |
+| kurz nach dem Verbinden schaltet das Gerät oder sein Treiber selbst stumm | wird innerhalb von 15 s einmal zurückgenommen (Nachkontrolle, im Protokoll mit Kennung des Urhebers) |
+| werden getrennt | keine Änderung |
 | eine Regel schaltet „alle Geräte“, „alle Wiedergabegeräte“ oder das Standard-Wiedergabegerät stumm | bleiben an; das Protokoll nennt sie („freigegeben, bleibt an: …“) |
 | Sperren, Standby, Aufruf durch die Aufgabenplanung | werden ebenfalls stummgeschaltet |
-| Entsperren, Anmeldung | wieder Ton, solange der Schalter „Nach dem Entsperren wieder Ton“ an ist (Standard) |
+| Entsperren, Anmeldung | wieder Ton für das, was AutoMute stummgeschaltet hat, solange der Schalter „Nach dem Entsperren wieder Ton“ an ist (Standard) |
 | Regel mit „Gerät mit Namen“ oder „betroffenes Gerät“ | gilt auch für sie – ausdrücklich ist ausdrücklich |
+
+Die Nachkontrolle gibt es, weil manche Funk-Headsets beim Einschalten ihren eigenen Stumm-Zustand an
+Windows melden – in Tests 0 bis 0,4 s nach dem Verbinden. Grenze: Wer selbst in den ersten 15 Sekunden
+stummschaltet, dem nimmt AutoMute das einmal zurück.
 
 Die Seite zeigt Bluetooth- und USB-Geräte, Kopfhörer und Headsets (Bauform laut Treiber), verbundene und
 bereits ausgewählte Geräte; der Schalter „Alle Wiedergabegeräte zeigen“ blendet den Rest ein. Ein Schalter
-wirkt sofort: Ein verbundenes Gerät wird beim Auswählen eingeschaltet, beim Abwählen stummgeschaltet.
+wirkt sofort: Beim Auswählen hebt er nur eine Stummschaltung durch AutoMute auf, beim Abwählen wird ein
+verbundenes Gerät stummgeschaltet.
 
 Windows führt manche Geräte mehrfach – Bluetooth-Kopfhörer z. B. zusätzlich als „… Hands-Free“
 (Telefonie-Profil) oder mit „2- …“ für Bluetooth LE Audio, Funk-Headsets mit getrennten Kanälen für Spiel

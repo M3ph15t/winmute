@@ -1,5 +1,22 @@
 # Änderungen
 
+## 2.2.1 – 21.12.2026
+
+- **Kopfhörer-Freigabe respektiert die eigene Stummschaltung:** Ein ausgewähltes Gerät bekommt beim
+  Verbinden nur dann Ton, wenn AutoMute es stummgeschaltet hatte. Wer es selbst stummgeschaltet hat,
+  findet es stumm wieder. 2.1 schaltete beim Trennen zwangsweise stumm und beim Verbinden immer ein.
+- AutoMute schaltet mit eigener Kennung (Ereignis-Kontext von `SetMute`) und merkt sich seine
+  Stummschaltungen in `automute-stumm.txt`; der Dienst beobachtet jedes verbundene Wiedergabegerät.
+- Beim Trennen wird nichts mehr geschaltet.
+- **Nachkontrolle:** Schaltet ein Headset oder sein Treiber kurz nach dem Verbinden selbst stumm, nimmt
+  AutoMute das innerhalb von 15 s einmal zurück; dazu Rückfall-Prüfungen nach 2,5, 6 und 12 s. Fremde
+  Schaltungen stehen mit ihrer Kennung im Protokoll. Doppelte, überholte Meldungen von Windows werden ignoriert.
+- Seite „Kopfhörer“: Auswählen hebt nur eine Stummschaltung durch AutoMute auf; Texte angepasst.
+  Geräteseite schaltet als „von Hand“.
+- Umstieg von 2.1: Freigegebene Geräte, die 2.1 beim Trennen stummgeschaltet hatte, werden beim ersten
+  Start einmalig als „von AutoMute stummgeschaltet“ übernommen.
+- 50 Regeltests (23 zur Freigabe), neuer Echttest `tests/kontext` (unterscheidet Windows die Kennungen?).
+
 ## 2.1.0 – 21.12.2026
 
 - **Kopfhörer freigeben:** neue Seite „Kopfhörer“. Ausgewählte Ausgabegeräte bekommen beim Verbinden Ton
