@@ -11,6 +11,6 @@
     <Compile Include="..\Kern\Audio.cs" />
     <Compile Include="..\Kern\Regeln.cs" />
     <Compile Include="..\Kern\Regelwerk.cs" />
-    <Compile Remove="wechsel\**" />
+    <Compile Remove="wechsel\**;kontext\**" />
   </ItemGroup>
 </Project>

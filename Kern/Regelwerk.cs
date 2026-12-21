@@ -95,6 +95,57 @@ namespace AutoMute.Kern
         Konfiguration _konf = new();
 
         public Action<string> Log { get; set; } = Protokoll.Schreibe;
+        public IStummMerker Merker { get; set; } = new DateiMerker();
+        /// <summary>So lange nach dem Verbinden gilt eine fremde Stummschaltung als Nachzügler von Gerät/Treiber.</summary>
+        public TimeSpan Schutzzeit { get; set; } = TimeSpan.FromSeconds(15);
+        readonly Dictionary<string, DateTime> _verbundenUm = new();
+
+        bool ImSchutz(string id, out double sekunden)
+        {
+            sekunden = 0;
+            lock (_sperre)
+            {
+                if (id == null || !_verbundenUm.TryGetValue(id, out var t)) return false;
+                sekunden = (_sys.Jetzt - t).TotalSeconds;
+                if (sekunden <= Schutzzeit.TotalSeconds) return true;
+                _verbundenUm.Remove(id);
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// Jemand anders als AutoMute hat die Stummschaltung eines Wiedergabegeräts geändert. Kurz nach dem Verbinden
+        /// eines freigegebenen Geräts ist das der Nachzügler von Gerät oder Treiber und wird einmal zurückgenommen;
+        /// sonst gilt es als Einstellung des Benutzers. Liefert true, wenn zurückgenommen wurde.
+        /// </summary>
+        public bool FremdGeschaltet(string id, string name, bool stumm, string kontext)
+        {
+            // Windows meldet eine Änderung manchmal doppelt; ist der Zustand inzwischen ein anderer
+            // (z. B. schon zurückgenommen), ist die Meldung überholt.
+            if (_audio.IstStumm(id) is bool jetzt && jetzt != stumm) return false;
+            var k = Konfiguration;
+            bool frei = k.IstFreigegeben(name);
+            if (stumm && frei && !_sys.Gesperrt && ImSchutz(id, out double s))
+            {
+                lock (_sperre) _verbundenUm.Remove(id);
+                bool ok = _audio.SetzeStumm(id, false);
+                Log($"Nachkontrolle: {name} wurde {s:0.0} s nach dem Verbinden von außen stummgeschaltet (Kontext {kontext}) -> " + (ok ? "Ton wieder an" : "ließ sich nicht zurücknehmen"));
+                return ok;
+            }
+            bool warGemerkt = Merker.Setze(id, false);
+            if (frei || warGemerkt)
+                Log($"{name}: von außen {(stumm ? "stummgeschaltet" : "eingeschaltet")} (Kontext {kontext}) – gilt als deine Einstellung");
+            return false;
+        }
+
+        /// <summary>Rückfall ohne Meldung: kurz nach dem Verbinden nachsehen, ob das Gerät noch Ton hat.</summary>
+        public void Nachkontrolle(string id, string name)
+        {
+            if (_sys.Gesperrt || !ImSchutz(id, out double s) || _audio.IstStumm(id) != true) return;
+            lock (_sperre) _verbundenUm.Remove(id);
+            bool ok = _audio.SetzeStumm(id, false);
+            Log($"Nachkontrolle: {name} war {s:0.0} s nach dem Verbinden stumm, ohne dass AutoMute es geschaltet hat -> " + (ok ? "Ton wieder an" : "ließ sich nicht zurücknehmen"));
+        }
         /// <summary>Gleiche Regel + gleicher Auslöser + gleiche Richtung innerhalb dieser Zeit wird nur einmal ausgeführt.</summary>
         public TimeSpan Sperrzeit { get; set; } = TimeSpan.FromMilliseconds(1500);
 
@@ -156,14 +207,9 @@ namespace AutoMute.Kern
             var k = Konfiguration;
             if (k.Freigaben.Count == 0) return;
 
-            if (e.Typ == AusloeserTyp.GeraetGetrennt)
-            {
-                if (e.Fluss == Fluss.Aufnahme || !k.IstFreigegeben(e.GeraetName)) return;
-                bool ok = _audio.SetzeStumm(e.GeraetId, true);
-                Log($"Freigabe: {e.Beschreibung} -> " + (ok ? "wieder stummgeschaltet" : "Gerät nicht mehr ansprechbar – wird beim nächsten Verbinden neu geschaltet"));
-                return;
-            }
-
+            if (e.Typ == AusloeserTyp.GeraetGetrennt) { lock (_sperre) _verbundenUm.Remove(e.GeraetId ?? ""); return; }
+            // Beim Trennen bleibt die Stummschaltung des Geräts, wie sie ist (es ist ja weg); die eingebauten
+            // Lautsprecher, auf die Windows zurückfällt, schaltet die Regel „Audiogerät wechselt“ stumm.
             bool verbunden = e.Typ == AusloeserTyp.GeraetVerbunden && e.Fluss != Fluss.Aufnahme && k.IstFreigegeben(e.GeraetName);
             bool wieder = k.FreigabeNachEntsperren && e.Typ is AusloeserTyp.Entsperrt or AusloeserTyp.Aufgewacht or AusloeserTyp.WaechterStart;
             if (!verbunden && !wieder) return;
@@ -173,13 +219,29 @@ namespace AutoMute.Kern
                 return;
             }
 
-            var ziele = verbunden
-                ? new List<(string Id, string Name)> { (e.GeraetId, e.GeraetName) }
-                : _audio.Geraete(true).Where(g => g.Fluss == Fluss.Wiedergabe && g.Stumm != false && k.IstFreigegeben(g.Name))
-                        .Select(g => (g.Id, g.Name)).ToList();
+            if (verbunden)
+            {
+                bool? stumm = _audio.IstStumm(e.GeraetId);
+                if (stumm == false)
+                {
+                    lock (_sperre) _verbundenUm[e.GeraetId] = _sys.Jetzt;
+                    Log($"Freigabe: {e.Beschreibung} -> hat Ton");
+                    return;
+                }
+                if (stumm == true && !Merker.Enthaelt(e.GeraetId)) { Log($"Freigabe: {e.Beschreibung} -> war von Hand stummgeschaltet, bleibt stumm"); return; }
+                bool ok = _audio.SetzeStumm(e.GeraetId, false);
+                if (ok) { Merker.Setze(e.GeraetId, false); lock (_sperre) _verbundenUm[e.GeraetId] = _sys.Jetzt; }
+                Log($"Freigabe: {e.Beschreibung} -> " + (ok ? "Ton an (AutoMute hatte es stummgeschaltet)" : "Stummschaltung ließ sich nicht aufheben"));
+                return;
+            }
+
+            // Entsperren/Anmeldung: nur, was AutoMute selbst stummgeschaltet hat
+            var ziele = _audio.Geraete(true)
+                .Where(g => g.Fluss == Fluss.Wiedergabe && k.IstFreigegeben(g.Name) && Merker.Enthaelt(g.Id) && _audio.IstStumm(g.Id) == true).ToList();
             if (ziele.Count == 0) return;
-            var an = ziele.Where(z => _audio.SetzeStumm(z.Id, false)).Select(z => z.Name).ToList();
-            Log($"Freigabe: {e.Beschreibung} -> " + (an.Count > 0 ? "Ton an: " + string.Join(", ", an) : "Stummschaltung ließ sich nicht aufheben"));
+            var an = ziele.Where(g => _audio.SetzeStumm(g.Id, false)).ToList();
+            foreach (var g in an) Merker.Setze(g.Id, false);
+            Log($"Freigabe: {e.Beschreibung} -> " + (an.Count > 0 ? "Ton an: " + string.Join(", ", an.Select(g => g.Name)) : "Stummschaltung ließ sich nicht aufheben"));
         }
 
         public static bool NamePasst(string name, string filter)
@@ -313,7 +375,23 @@ namespace AutoMute.Kern
                                     if (k.IstFreigegeben(name) && _audio.FlussVon(id) == Fluss.Wiedergabe) { ids.Remove(id); ausgelassen.Add(name); }
                                 }
                             }
-                            int n = ids.Count(id => _audio.SetzeStumm(id, a.Typ == AktionTyp.Stumm));
+                            int n = 0;
+                            foreach (var id in ids)
+                            {
+                                if (a.Typ == AktionTyp.Stumm)
+                                {
+                                    bool? vorher = _audio.IstStumm(id);
+                                    if (!_audio.SetzeStumm(id, true)) continue;
+                                    n++;
+                                    if (vorher == false) Merker.Setze(id, true); // nur, wenn AutoMute den Ton weggenommen hat
+                                }
+                                else
+                                {
+                                    if (!_audio.SetzeStumm(id, false)) continue;
+                                    n++;
+                                    Merker.Setze(id, false);
+                                }
+                            }
                             string t = a.Typ == AktionTyp.Stumm ? $"{n} Gerät(e) stummgeschaltet" : $"Stummschaltung bei {n} Gerät(en) aufgehoben";
                             if (ausgelassen.Count > 0) t += $" (freigegeben, bleibt an: {string.Join(", ", ausgelassen)})";
                             teile.Add(t);

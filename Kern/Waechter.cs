@@ -74,6 +74,33 @@ namespace AutoMute.Kern
                 catch (Exception ex) { Protokoll.Schreibe($"{e.Beschreibung} -> Fehler: {ex.Message}"); }
             }
 
+            // Ändert jemand anders als AutoMute die Stummschaltung (Benutzer, Mischer, Taste), gilt sie als seine Einstellung.
+            var stummBeob = new Audio.StummBeobachter();
+            stummBeob.StummGeaendert += (id, stumm, kontext) =>
+            {
+                if (kontext == Audio.AutoMuteKontext) return;
+                schlange.Add(() => werk.FremdGeschaltet(id, Name(id), stumm, kontext == Guid.Empty ? "leer" : kontext.ToString()));
+            };
+            schlange.Add(() =>
+            {
+                // Umstieg von 2.1: Dort schaltete AutoMute freigegebene Geräte beim Trennen selbst stumm – diese
+                // Stummschaltungen gehören AutoMute, sonst blieben die Geräte beim nächsten Verbinden stumm.
+                var k = werk.Konfiguration;
+                if (!DateiMerker.Vorhanden && k.Freigaben.Count > 0)
+                {
+                    try
+                    {
+                        int n = 0;
+                        foreach (var g in audio.Geraete(false).Where(g => g.Fluss == Fluss.Wiedergabe && k.IstFreigegeben(g.Name)))
+                            if (werk.Merker.Setze(g.Id, true)) n++;
+                        Protokoll.Schreibe($"Umstieg: {n} Einträge freigegebener Geräte als „von AutoMute stummgeschaltet“ übernommen");
+                    }
+                    catch (Exception ex) { Protokoll.Schreibe("Umstieg fehlgeschlagen: " + ex.Message); }
+                }
+                try { foreach (var g in audio.Geraete(true).Where(g => g.Fluss == Fluss.Wiedergabe)) stummBeob.Beobachte(g.Id); }
+                catch (Exception ex) { Protokoll.Schreibe("Stumm-Beobachtung nicht verfügbar: " + ex.Message); }
+            });
+
             Audio.Beobachter beobachter = null;
             try
             {
@@ -96,11 +123,20 @@ namespace AutoMute.Kern
                     bool warAktiv = bekannt && alt == Audio.StatusAktiv, istAktiv = st == Audio.StatusAktiv;
                     if (warAktiv == istAktiv) return;
                     if (!bekannt && !istAktiv) return;
+                    var fluss = audio.FlussVon(id);
+                    // vor der Verarbeitung beobachten, damit keine Schaltung kurz nach dem Verbinden verloren geht
+                    if (istAktiv && fluss == Fluss.Wiedergabe) stummBeob.Beobachte(id); else stummBeob.Vergiss(id);
                     Verarbeite(new Ereignis
                     {
                         Typ = istAktiv ? AusloeserTyp.GeraetVerbunden : AusloeserTyp.GeraetGetrennt,
-                        Fluss = audio.FlussVon(id), GeraetId = id, GeraetName = Name(id)
+                        Fluss = fluss, GeraetId = id, GeraetName = Name(id)
                     });
+                    if (istAktiv && fluss == Fluss.Wiedergabe)
+                        foreach (int ms in new[] { 2500, 6000, 12000 })
+                            _ = System.Threading.Tasks.Task.Delay(ms).ContinueWith(_ =>
+                            {
+                                try { schlange.Add(() => werk.Nachkontrolle(id, Name(id))); } catch (InvalidOperationException) { } // Dienst endet
+                            });
                 });
             }
             catch (Exception ex) { Protokoll.Schreibe("Audio-Benachrichtigungen nicht verfügbar: " + ex.Message); }
@@ -161,6 +197,7 @@ namespace AutoMute.Kern
             SystemEvents.SessionSwitch -= sitzung;
             SystemEvents.PowerModeChanged -= energie;
             beobachter?.Dispose();
+            stummBeob.Dispose();
             schlange.CompleteAdding();
             arbeiter.Join(3000);
             neuLaden.Dispose();

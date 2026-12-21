@@ -123,17 +123,32 @@ namespace AutoMute.Gui
             if (frei) K.Freigaben.Add(a.Name);
             if (!Speichern()) { Laden(); return; }
 
-            // Gleich wirken lassen: verbundenes Gerät sofort ein- bzw. ausschalten
+            // Gleich wirken lassen. Auswählen: nur eine Stummschaltung von AutoMute aufheben, deine eigene bleibt.
+            // Abwählen: verbundenes Gerät stummschalten (wie alle nicht ausgewählten).
             if (a.AktiveIds.Count > 0)
             {
-                var audio = new Audio();
-                int n = a.AktiveIds.Count(id => audio.SetzeStumm(id, !frei));
-                Zeige(n > 0 ? InfoBarSeverity.Success : InfoBarSeverity.Warning, a.Name,
-                      n == 0 ? "Gespeichert, aber das Gerät ließ sich gerade nicht umschalten."
-                      : frei ? "Ausgewählt – Ton ist jetzt an und bleibt es, solange es verbunden ist."
-                             : "Nicht mehr ausgewählt – jetzt stummgeschaltet.");
+                var audio = new Audio(); var merker = new DateiMerker();
+                string text;
+                if (frei)
+                {
+                    var vonAutoMute = a.AktiveIds.Where(id => audio.IstStumm(id) == true && merker.Enthaelt(id)).ToList();
+                    foreach (var id in vonAutoMute) if (audio.SetzeStumm(id, false)) merker.Setze(id, false);
+                    text = vonAutoMute.Count > 0 ? "Ausgewählt – Ton ist jetzt an."
+                         : a.Stumm == true ? "Ausgewählt. Es ist von Hand stummgeschaltet und bleibt es, bis du es selbst einschaltest."
+                         : "Ausgewählt – hat Ton und behält ihn, solange es verbunden ist.";
+                }
+                else
+                {
+                    foreach (var id in a.AktiveIds)
+                    {
+                        bool? vorher = audio.IstStumm(id);
+                        if (audio.SetzeStumm(id, true) && vorher == false) merker.Setze(id, true);
+                    }
+                    text = "Nicht mehr ausgewählt – jetzt stummgeschaltet.";
+                }
+                Zeige(InfoBarSeverity.Success, a.Name, text);
             }
-            else Zeige(InfoBarSeverity.Success, a.Name, frei ? "Ausgewählt – bekommt Ton, sobald es verbunden wird." : "Nicht mehr ausgewählt.");
+            else Zeige(InfoBarSeverity.Success, a.Name, frei ? "Ausgewählt – hat Ton, sobald es verbunden wird (außer du hattest es selbst stummgeschaltet)." : "Nicht mehr ausgewählt.");
             Laden();
         }
 

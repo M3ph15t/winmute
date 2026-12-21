@@ -26,6 +26,7 @@ sealed class FalschesAudio : IAudioZugriff
     public Fluss? FlussVon(string id) => Liste.FirstOrDefault(g => g.Id == id)?.Fluss;
     public bool SetzeStumm(string id, bool s) { if (Liste.All(g => g.Id != id)) return false; Stumm[id] = s; return true; }
     public bool SetzeLautstaerke(string id, float w) { Laut[id] = w; return true; }
+    public bool? IstStumm(string id) => Liste.Any(g => g.Id == id && g.Aktiv) ? (Stumm.TryGetValue(id, out var s) && s) : null;
 }
 
 sealed class FalscherZustand : ISystemZustand
@@ -49,7 +50,7 @@ static class Program
     static (Regelwerk, FalschesAudio, FalscherZustand, List<string>) Neu(Konfiguration k)
     {
         var a = new FalschesAudio(); var z = new FalscherZustand(); var log = new List<string>();
-        var w = new Regelwerk(a, z) { Konfiguration = k, Log = s => { lock (log) log.Add(s); } };
+        var w = new Regelwerk(a, z) { Konfiguration = k, Log = s => { lock (log) log.Add(s); }, Merker = new SpeicherMerker() };
         return (w, a, z, log);
     }
 
@@ -185,60 +186,72 @@ static class Program
             k.Freigaben.Add("Kopfhörer (Technics EAH-AZ100)");
             var (w, a, z, log) = Neu(k);
             w.Sperrzeit = TimeSpan.Zero; // hier laufen viele gleiche Ereignisse direkt hintereinander
+            var m = w.Merker;
             var tech = a.Liste.Single(g => g.Id == "tech");
             a.Liste.Add(new AudioGeraet { Id = "hf", Name = "Kopfhörer (Technics EAH-AZ100 Hands-Free)", Fluss = Fluss.Wiedergabe, Status = 8 });
             var hf = a.Liste.Single(g => g.Id == "hf");
+            void Verbinde() { tech.Status = 1; w.Verarbeite(new Ereignis { Typ = AusloeserTyp.GeraetVerbunden, Fluss = Fluss.Wiedergabe, GeraetId = "tech", GeraetName = tech.Name }); }
+            void Trenne() { tech.Status = 4; w.Verarbeite(new Ereignis { Typ = AusloeserTyp.GeraetGetrennt, Fluss = Fluss.Wiedergabe, GeraetId = "tech", GeraetName = tech.Name }); }
+            void WirdStandard() { a.StdW = "tech"; w.Verarbeite(new Ereignis { Typ = AusloeserTyp.StandardGeaendert, Fluss = Fluss.Wiedergabe, GeraetId = "tech", GeraetName = tech.Name, VorherId = "lsp", VorherName = "Lautsprecher" }); }
 
-            // Verbinden: erst Status aktiv, dann wechselt Windows das Standardgerät
-            tech.Status = 1; hf.Status = 1; a.Stumm["tech"] = true;
-            w.Verarbeite(new Ereignis { Typ = AusloeserTyp.GeraetVerbunden, Fluss = Fluss.Wiedergabe, GeraetId = "tech", GeraetName = tech.Name });
-            Pruefe(a.Stumm["tech"] == false, "Verbinden hebt die Stummschaltung der freigegebenen Kopfhörer auf");
-            w.Verarbeite(new Ereignis { Typ = AusloeserTyp.GeraetVerbunden, Fluss = Fluss.Wiedergabe, GeraetId = "hf", GeraetName = hf.Name });
-            Pruefe(!a.Stumm.ContainsKey("hf"), "Hands-Free-Teil (nicht freigegeben) wird nicht eingeschaltet");
+            // Verbinden mit Ton: bleibt an, auch wenn Windows danach das Standardgerät wechselt
+            Verbinde(); WirdStandard();
+            Pruefe(a.Stumm.GetValueOrDefault("tech") == false && a.Stumm["lsp"] && a.Stumm["mic"] && a.Stumm["cam"],
+                   "Verbinden + Standardwechsel: Kopfhörer behalten Ton, alles andere stumm");
+            Pruefe(log.Any(l => l.Contains("bleibt an: Kopfhörer (Technics EAH-AZ100)")), "Protokoll nennt die Ausnahme");
+            hf.Status = 1;
+            w.Verarbeite(new Ereignis { Typ = AusloeserTyp.StandardGeaendert, Fluss = Fluss.Aufnahme, GeraetId = "cam", GeraetName = "Cam", VorherId = "mic", VorherName = "Mic" });
+            Pruefe(a.Stumm["hf"] && a.Stumm.GetValueOrDefault("tech") == false, "Hands-Free-Teil (nicht ausgewählt) wird stummgeschaltet, Kopfhörer nicht");
 
-            a.StdW = "tech";
-            w.Verarbeite(new Ereignis { Typ = AusloeserTyp.StandardGeaendert, Fluss = Fluss.Wiedergabe, GeraetId = "tech", GeraetName = tech.Name, VorherId = "lsp", VorherName = "Lautsprecher" });
-            Pruefe(a.Stumm["tech"] == false && a.Stumm["lsp"] && a.Stumm["hf"] && a.Stumm["mic"] && a.Stumm["cam"],
-                   "„Audiogerät wechselt“ schaltet alles stumm außer den freigegebenen Kopfhörern");
-            Pruefe(log.Last().Contains("bleibt an: Kopfhörer (Technics EAH-AZ100)"), "Protokoll nennt die Ausnahme: " + log.Last());
+            // Trennen ändert nichts am Gerät; Rückfall auf Lautsprecher -> Lautsprecher stumm
+            a.Stumm["lsp"] = false;
+            Trenne(); a.StdW = "lsp";
+            w.Verarbeite(new Ereignis { Typ = AusloeserTyp.StandardGeaendert, Fluss = Fluss.Wiedergabe, GeraetId = "lsp", GeraetName = "Lautsprecher (Realtek(R) Audio)", VorherId = "tech", VorherName = tech.Name });
+            Pruefe(a.Stumm.GetValueOrDefault("tech") == false && a.Stumm["lsp"], "Trennen: Kopfhörer unverändert, eingebaute Lautsprecher stumm");
 
-            // Sperren schaltet auch die Kopfhörer stumm, Entsperren wieder ein
+            // Von Hand stummgeschaltet -> bleibt beim Neuverbinden stumm
+            a.Stumm["tech"] = true; // Benutzer hat es selbst stummgeschaltet (Merker kennt es nicht)
+            log.Clear(); Verbinde(); WirdStandard();
+            Pruefe(a.Stumm["tech"] && log.Any(l => l.Contains("von Hand stummgeschaltet, bleibt stumm")), "Von Hand stumm: bleibt beim Verbinden stumm");
+            a.Stumm["tech"] = false; Trenne();
+
+            // Sperren schaltet auch die Kopfhörer stumm (AutoMute merkt sich das) -> Entsperren bzw. Neuverbinden: wieder Ton
+            Verbinde();
             w.Verarbeite(new Ereignis { Typ = AusloeserTyp.Gesperrt });
-            Pruefe(a.Stumm["tech"], "Sperren schaltet auch freigegebene Kopfhörer stumm");
-            w.Verarbeite(new Ereignis { Typ = AusloeserTyp.Aufruf, Text = "Aufgabe" });
-            Pruefe(a.Stumm["tech"], "Aufruf der Aufgabenplanung ebenso");
+            Pruefe(a.Stumm["tech"] && m.Enthaelt("tech"), "Sperren schaltet auch freigegebene Kopfhörer stumm und merkt es sich");
             z.Gesperrt = true;
             w.Verarbeite(new Ereignis { Typ = AusloeserTyp.Aufgewacht });
             Pruefe(a.Stumm["tech"], "Aufwachen bei gesperrtem Rechner: bleibt stumm");
             z.Gesperrt = false;
             w.Verarbeite(new Ereignis { Typ = AusloeserTyp.Entsperrt });
-            Pruefe(a.Stumm["tech"] == false && a.Stumm["lsp"], "Entsperren: Kopfhörer wieder an, Lautsprecher bleiben stumm");
+            Pruefe(a.Stumm["tech"] == false && a.Stumm["lsp"] && !m.Enthaelt("tech"), "Entsperren: Kopfhörer wieder an, Lautsprecher bleiben stumm");
+
+            w.Verarbeite(new Ereignis { Typ = AusloeserTyp.Gesperrt });
+            Trenne(); log.Clear(); Verbinde();
+            Pruefe(a.Stumm["tech"] == false && log.Any(l => l.Contains("AutoMute hatte es stummgeschaltet")), "Beim Sperren getrennt, später verbunden: wieder Ton");
+
+            // Schon vorher stumm -> Sperren übernimmt es nicht in den Merker -> Entsperren lässt es stumm
+            a.Stumm["tech"] = true;
+            w.Verarbeite(new Ereignis { Typ = AusloeserTyp.Gesperrt }); w.Verarbeite(new Ereignis { Typ = AusloeserTyp.Entsperrt });
+            Pruefe(a.Stumm["tech"] && !m.Enthaelt("tech"), "War schon von Hand stumm: Entsperren lässt es stumm");
+            a.Stumm["tech"] = false;
 
             k.FreigabeNachEntsperren = false;
             w.Verarbeite(new Ereignis { Typ = AusloeserTyp.Gesperrt }); w.Verarbeite(new Ereignis { Typ = AusloeserTyp.Entsperrt });
-            Pruefe(a.Stumm["tech"], "Ohne „nach dem Entsperren“ bleiben sie stumm");
+            Pruefe(a.Stumm["tech"], "Ohne „nach dem Entsperren“ bleibt es stumm");
+            k.FreigabeNachEntsperren = true;
 
             // Verbinden während gesperrt
-            z.Gesperrt = true; log.Clear();
-            w.Verarbeite(new Ereignis { Typ = AusloeserTyp.GeraetVerbunden, Fluss = Fluss.Wiedergabe, GeraetId = "tech", GeraetName = tech.Name });
-            Pruefe(a.Stumm["tech"] && log.Single().Contains("gesperrt"), "Verbinden bei gesperrtem Rechner: bleibt stumm");
+            Trenne(); z.Gesperrt = true; log.Clear(); Verbinde();
+            Pruefe(a.Stumm["tech"] && log.Last().Contains("gesperrt"), "Verbinden bei gesperrtem Rechner: bleibt stumm");
             z.Gesperrt = false;
 
-            // Trennen: wieder stumm; Windows fällt auf Lautsprecher zurück, die bleiben stumm
-            a.Stumm["tech"] = false; tech.Status = 4; a.StdW = "lsp";
-            w.Verarbeite(new Ereignis { Typ = AusloeserTyp.GeraetGetrennt, Fluss = Fluss.Wiedergabe, GeraetId = "tech", GeraetName = tech.Name });
-            Pruefe(a.Stumm["tech"], "Trennen schaltet die Kopfhörer wieder stumm");
-            a.Stumm["lsp"] = false;
-            w.Verarbeite(new Ereignis { Typ = AusloeserTyp.StandardGeaendert, Fluss = Fluss.Wiedergabe, GeraetId = "lsp", GeraetName = "Lautsprecher (Realtek(R) Audio)", VorherId = "tech", VorherName = tech.Name });
-            Pruefe(a.Stumm["lsp"], "Rückfall auf die Lautsprecher -> Lautsprecher stumm");
-
-            // Nicht freigegebenes Gerät verbinden: nichts wird eingeschaltet
+            // Nicht freigegebenes Gerät verbinden: keine Freigabe
             a.Stumm.Clear(); log.Clear();
             w.Verarbeite(new Ereignis { Typ = AusloeserTyp.GeraetVerbunden, Fluss = Fluss.Wiedergabe, GeraetId = "lsp", GeraetName = "Lautsprecher (Realtek(R) Audio)" });
             Pruefe(a.Stumm.Count == 0 && log.Count == 0, "Nicht freigegebenes Gerät: keine Freigabe");
 
             // Ausdrücklich per Name stummschalten wirkt auch auf freigegebene Geräte
-            tech.Status = 1;
             var r = new Regel { Name = "Teams" };
             r.Ausloeser.Add(new Ausloeser { Typ = AusloeserTyp.AufAkku });
             r.Aktionen.Add(new Aktion { Typ = AktionTyp.Stumm, Ziel = Ziel.GeraetMitName, Geraet = "Technics" });
@@ -249,6 +262,34 @@ static class Program
             var json = System.Text.Json.JsonSerializer.Serialize(k, Konfiguration.JsonOptionen);
             var k3 = System.Text.Json.JsonSerializer.Deserialize<Konfiguration>("{\"Regeln\": []}", Konfiguration.JsonOptionen);
             Pruefe(json.Contains("\"Freigaben\"") && k3.Freigaben.Count == 0 && k3.FreigabeNachEntsperren, "Alte regeln.json ohne Freigaben lädt mit Vorgaben");
+
+            // Nachzügler: Gerät/Treiber schaltet kurz nach dem Verbinden selbst stumm
+            w.Konfiguration = k; a.Stumm.Clear(); tech.Status = 4;
+            z.Jetzt = new DateTime(2026, 12, 21, 14, 0, 0);
+            Verbinde(); log.Clear();
+            z.Jetzt = z.Jetzt.AddSeconds(3); a.Stumm["tech"] = true;
+            Pruefe(w.FremdGeschaltet("tech", tech.Name, true, "leer") && a.Stumm["tech"] == false && log.Single().StartsWith("Nachkontrolle: Kopfhörer (Technics EAH-AZ100) wurde 3,0 s"),
+                   "Fremde Stummschaltung 3 s nach dem Verbinden wird zurückgenommen: " + log.LastOrDefault());
+            log.Clear();
+            Pruefe(!w.FremdGeschaltet("tech", tech.Name, true, "leer") && a.Stumm["tech"] == false && log.Count == 0,
+                   "doppelte, schon überholte Meldung wird ignoriert");
+            z.Jetzt = z.Jetzt.AddSeconds(2); a.Stumm["tech"] = true; log.Clear();
+            Pruefe(!w.FremdGeschaltet("tech", tech.Name, true, "leer") && a.Stumm["tech"] && log.Single().Contains("gilt als deine Einstellung"),
+                   "nur einmal je Verbindung – die zweite gilt als Einstellung");
+            a.Stumm["tech"] = false; Trenne(); Verbinde();
+            z.Jetzt = z.Jetzt.AddSeconds(20); a.Stumm["tech"] = true;
+            Pruefe(!w.FremdGeschaltet("tech", tech.Name, true, "leer") && a.Stumm["tech"], "nach dem Schutzfenster: von Hand stumm bleibt");
+            a.Stumm["tech"] = false; Trenne(); z.Jetzt = z.Jetzt.AddSeconds(1); Verbinde();
+            z.Jetzt = z.Jetzt.AddSeconds(4); a.Stumm["tech"] = true; log.Clear();
+            w.Nachkontrolle("tech", tech.Name);
+            Pruefe(a.Stumm["tech"] == false && log.Single().Contains("ohne dass AutoMute es geschaltet hat"), "Rückfall-Prüfung ohne Meldung nimmt es zurück");
+            a.Stumm["tech"] = true; Trenne(); log.Clear(); Verbinde();
+            Pruefe(a.Stumm["tech"] && log.Single().Contains("von Hand"), "war beim Verbinden schon von Hand stumm: kein Schutzfenster");
+            z.Jetzt = z.Jetzt.AddSeconds(2); w.Nachkontrolle("tech", tech.Name);
+            Pruefe(a.Stumm["tech"], "… und keine Nachkontrolle");
+
+            var dm = new DateiMerker();
+            Pruefe(dm.Setze("x1", true) && dm.Enthaelt("x1") && !dm.Setze("x1", true) && dm.Setze("x1", false) && !dm.Enthaelt("x1"), "Datei-Merker: setzen, lesen, entfernen");
         }
 
         Console.WriteLine("Speichern und Laden");

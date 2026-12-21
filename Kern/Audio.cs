@@ -1,6 +1,7 @@
 // Zugriff auf Windows-Audiogeräte über die Core-Audio-COM-Schnittstellen (MMDevice-API).
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Runtime.InteropServices;
 
 namespace AutoMute.Kern
@@ -42,6 +43,8 @@ namespace AutoMute.Kern
         Fluss? FlussVon(string id);
         bool SetzeStumm(string id, bool stumm);
         bool SetzeLautstaerke(string id, float wert01);
+        /// <summary>Stummschaltung eines verbundenen Geräts; null, wenn nicht lesbar.</summary>
+        bool? IstStumm(string id);
     }
 
     public sealed class Audio : IAudioZugriff
@@ -143,11 +146,26 @@ namespace AutoMute.Kern
             });
         }
 
-        public bool SetzeStumm(string id, bool stumm)
+        /// <summary>Kennung, mit der AutoMute schaltet – so lassen sich eigene von fremden Änderungen unterscheiden.</summary>
+        public static readonly Guid AutoMuteKontext = new("3f0a9c1e-6b7d-4e2a-9c51-a0d7e4b2c813");
+
+        /// <summary>Schalten durch AutoMute (Regeln, Freigabe).</summary>
+        public bool SetzeStumm(string id, bool stumm) => SetzeStumm(id, stumm, false);
+
+        /// <summary>vonHand = true: zählt als Einstellung des Benutzers (Geräteseite der Oberfläche).</summary>
+        public bool SetzeStumm(string id, bool stumm, bool vonHand)
         {
-            Guid ctx = Guid.Empty;
+            Guid ctx = vonHand ? Guid.Empty : AutoMuteKontext;
             return MitRegler(id, vol => vol.SetMute(stumm, ref ctx) >= 0);
         }
+
+        public bool? IstStumm(string id) => MitGeraet<bool?>(id, dev =>
+        {
+            var vol = Lautstaerkeregler(dev);
+            if (vol == null) return null;
+            try { return vol.GetMute(out bool m) == 0 ? m : null; }
+            finally { Marshal.ReleaseComObject(vol); }
+        });
 
         public bool SetzeLautstaerke(string id, float wert01)
         {
@@ -286,6 +304,70 @@ namespace AutoMute.Kern
             }
         }
 
+        /// <summary>
+        /// Meldet Änderungen der Stummschaltung einzelner Geräte samt Urheber (AutoMute oder jemand anders:
+        /// Benutzer, Lautstärkemischer, Tastatur, Programme). Rückrufe kommen auf COM-Threads.
+        /// </summary>
+        public sealed class StummBeobachter : IDisposable
+        {
+            readonly object _sperre = new();
+            readonly Dictionary<string, (IAudioEndpointVolume Vol, Rueckruf Cb)> _reg = new();
+
+            /// <summary>id, jetzt stumm, Ereignis-Kontext (Audio.AutoMuteKontext = AutoMute selbst)</summary>
+            public event Action<string, bool, Guid> StummGeaendert;
+
+            public bool Beobachte(string id)
+            {
+                lock (_sperre)
+                {
+                    if (string.IsNullOrEmpty(id) || _reg.ContainsKey(id)) return false;
+                    var vol = MitGeraet(id, dev => Lautstaerkeregler(dev));
+                    if (vol == null) return false;
+                    bool? m = vol.GetMute(out bool x) == 0 ? x : null;
+                    var cb = new Rueckruf(this, id, m);
+                    if (vol.RegisterControlChangeNotify(cb) != 0) { Marshal.ReleaseComObject(vol); return false; }
+                    _reg[id] = (vol, cb);
+                    return true;
+                }
+            }
+
+            public void Vergiss(string id)
+            {
+                lock (_sperre)
+                {
+                    if (id == null || !_reg.Remove(id, out var r)) return;
+                    try { r.Vol.UnregisterControlChangeNotify(r.Cb); } catch { }
+                    try { Marshal.ReleaseComObject(r.Vol); } catch { }
+                }
+            }
+
+            public void Dispose()
+            {
+                lock (_sperre) foreach (var id in _reg.Keys.ToList()) Vergiss(id);
+            }
+
+            [ComVisible(true)]
+            sealed class Rueckruf : IAudioEndpointVolumeCallback
+            {
+                readonly StummBeobachter _b; readonly string _id; bool? _letzt;
+                public Rueckruf(StummBeobachter b, string id, bool? stumm) { _b = b; _id = id; _letzt = stumm; }
+                public int OnNotify(IntPtr daten)
+                {
+                    try
+                    {
+                        // AUDIO_VOLUME_NOTIFICATION_DATA: GUID guidEventContext; BOOL bMuted; …
+                        var kontext = Marshal.PtrToStructure<Guid>(daten);
+                        bool stumm = Marshal.ReadInt32(daten, 16) != 0;
+                        if (_letzt == stumm) return 0; // nur Lautstärke geändert
+                        _letzt = stumm;
+                        _b.StummGeaendert?.Invoke(_id, stumm, kontext);
+                    }
+                    catch { }
+                    return 0;
+                }
+            }
+        }
+
         // ---------- COM-Deklarationen ----------
 
         [StructLayout(LayoutKind.Sequential)]
@@ -356,11 +438,17 @@ namespace AutoMute.Kern
             [PreserveSig] int OnPropertyValueChanged([MarshalAs(UnmanagedType.LPWStr)] string id, PropertyKey key);
         }
 
+        [ComImport, Guid("657804FA-D6AD-4496-8A60-352752AF4F89"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        public interface IAudioEndpointVolumeCallback
+        {
+            [PreserveSig] int OnNotify(IntPtr notifyData);
+        }
+
         [ComImport, Guid("5CDF2C82-841E-4546-9722-0CF74078229A"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
         public interface IAudioEndpointVolume
         {
-            [PreserveSig] int RegisterControlChangeNotify(IntPtr p);
-            [PreserveSig] int UnregisterControlChangeNotify(IntPtr p);
+            [PreserveSig] int RegisterControlChangeNotify(IAudioEndpointVolumeCallback cb);
+            [PreserveSig] int UnregisterControlChangeNotify(IAudioEndpointVolumeCallback cb);
             [PreserveSig] int GetChannelCount(out int c);
             [PreserveSig] int SetMasterVolumeLevel(float l, ref Guid g);
             [PreserveSig] int SetMasterVolumeLevelScalar(float l, ref Guid g);

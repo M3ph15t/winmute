@@ -354,6 +354,59 @@ namespace AutoMute.Kern
         public static string Protokoll => Path.Combine(Ordner, "automute.log");
     }
 
+    /// <summary>
+    /// Merkt sich, welche Geräte AutoMute selbst stummgeschaltet hat (und die vorher Ton hatten). Nur diese
+    /// Stummschaltung hebt die Kopfhörer-Freigabe wieder auf – eine vom Benutzer gesetzte bleibt.
+    /// </summary>
+    public interface IStummMerker
+    {
+        bool Enthaelt(string id);
+        /// <summary>true = von AutoMute stummgeschaltet; false = Eintrag entfernen. Liefert, ob sich etwas geändert hat.</summary>
+        bool Setze(string id, bool vonAutoMute);
+    }
+
+    public sealed class SpeicherMerker : IStummMerker
+    {
+        readonly HashSet<string> _ids = new(StringComparer.OrdinalIgnoreCase);
+        public bool Enthaelt(string id) { lock (_ids) return id != null && _ids.Contains(id); }
+        public bool Setze(string id, bool v) { if (id == null) return false; lock (_ids) return v ? _ids.Add(id) : _ids.Remove(id); }
+    }
+
+    /// <summary>Datei automute-stumm.txt im Datenordner, geteilt von Dienst, Aufgaben-Aufruf und Oberfläche.</summary>
+    public sealed class DateiMerker : IStummMerker
+    {
+        static string Datei => Path.Combine(Pfade.Ordner, "automute-stumm.txt");
+        public static bool Vorhanden => File.Exists(Datei);
+
+        static T Gesperrt<T>(Func<T> f)
+        {
+            using var m = new System.Threading.Mutex(false, @"Local\AutoMuteMerker");
+            bool hab = false;
+            try { try { hab = m.WaitOne(2000); } catch (System.Threading.AbandonedMutexException) { hab = true; } return f(); }
+            finally { if (hab) m.ReleaseMutex(); }
+        }
+
+        static HashSet<string> Lesen()
+        {
+            try { return new HashSet<string>(File.ReadAllLines(Datei).Where(z => z.Trim().Length > 0).Select(z => z.Trim()), StringComparer.OrdinalIgnoreCase); }
+            catch { return new HashSet<string>(StringComparer.OrdinalIgnoreCase); }
+        }
+
+        public bool Enthaelt(string id) => id != null && Gesperrt(() => Lesen().Contains(id));
+
+        public bool Setze(string id, bool v)
+        {
+            if (id == null) return false;
+            return Gesperrt(() =>
+            {
+                var s = Lesen();
+                if (!(v ? s.Add(id) : s.Remove(id))) return false;
+                try { Directory.CreateDirectory(Pfade.Ordner); File.WriteAllLines(Datei, s.OrderBy(x => x)); } catch { return false; }
+                return true;
+            });
+        }
+    }
+
     public static class Protokoll
     {
         static readonly object Sperre = new();

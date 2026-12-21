@@ -8,7 +8,7 @@
         <StackPanel Margin="36,20,36,36" MaxWidth="1100">
             <TextBlock Text="Kopfhörer" Style="{StaticResource Seitentitel}" />
             <TextBlock Style="{StaticResource Untertitel}"
-                       Text="Ausgewählte Ausgabegeräte bekommen Ton, sobald sie verbunden werden, und werden beim Trennen wieder stummgeschaltet. Alle anderen bleiben stumm: Regeln, die alle Geräte oder das Standardgerät stummschalten, lassen die ausgewählten aus – beim Sperren und im Standby werden aber auch sie stummgeschaltet." />
+                       Text="Ausgewählte Ausgabegeräte behalten ihren Ton: Regeln, die alle Geräte oder das Standardgerät stummschalten, lassen sie aus. Hat AutoMute eines doch stummgeschaltet (beim Sperren, im Standby), bekommt es beim nächsten Verbinden bzw. Entsperren wieder Ton. Hast du es selbst stummgeschaltet, bleibt es stumm. Alle anderen Geräte – etwa die eingebauten Lautsprecher – schalten die Regeln weiter stumm." />
 
             <Border Style="{StaticResource Karte}" Margin="0,16,0,0">
                 <Grid>
@@ -19,7 +19,7 @@
                     <StackPanel VerticalAlignment="Center">
                         <TextBlock Text="Nach dem Entsperren wieder Ton" FontWeight="SemiBold" />
                         <TextBlock FontSize="12" Margin="0,2,0,0" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                                   Text="Verbundene ausgewählte Geräte werden nach dem Entsperren und bei der Anmeldung wieder eingeschaltet. Aus: Sie bleiben nach dem Sperren stumm, bis sie neu verbunden werden." />
+                                   Text="Was AutoMute beim Sperren stummgeschaltet hat, wird nach dem Entsperren und bei der Anmeldung wieder eingeschaltet. Aus: bleibt stumm, bis das Gerät neu verbunden wird." />
                     </StackPanel>
                     <ui:ToggleSwitch x:Name="NachEntsperren" Grid.Column="1" Margin="16,0,0,0" VerticalAlignment="Center" Click="NachEntsperren_Click" />
                 </Grid>

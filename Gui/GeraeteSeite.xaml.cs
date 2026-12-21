@@ -88,7 +88,7 @@ namespace AutoMute.Gui
         {
             if ((sender as FrameworkElement)?.DataContext is not GeraetAnzeige a) return;
             bool stumm = (sender as System.Windows.Controls.Primitives.ToggleButton)?.IsChecked == true;
-            if (!new Audio().SetzeStumm(a.G.Id, stumm)) Zeige(InfoBarSeverity.Warning, "Nicht möglich", $"„{a.Name}“ ließ sich nicht umschalten.");
+            if (!new Audio().SetzeStumm(a.G.Id, stumm, vonHand: true)) Zeige(InfoBarSeverity.Warning, "Nicht möglich", $"„{a.Name}“ ließ sich nicht umschalten.");
             Laden();
         }
 
