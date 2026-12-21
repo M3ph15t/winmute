@@ -1,5 +1,15 @@
 # Änderungen
 
+## 2.1.0 – 21.12.2026
+
+- **Kopfhörer freigeben:** neue Seite „Kopfhörer“. Ausgewählte Ausgabegeräte bekommen beim Verbinden Ton
+  und werden beim Trennen wieder stumm. Regeln, die alle Geräte oder das Standard-Wiedergabegerät
+  stummschalten, lassen sie aus – außer beim Sperren, im Standby und beim Aufruf durch die
+  Aufgabenplanung. Nach dem Entsperren und bei der Anmeldung bekommen sie wieder Ton (abschaltbar).
+- Geräteliste kennt Bauform (Kopfhörer, Headset) und Anschluss (Bluetooth, USB).
+- 15 neue Regeltests.
+- `regeln.json` aus 2.0 lädt unverändert; neu sind `Freigaben` und `FreigabeNachEntsperren`.
+
 ## 2.0.0 – 20.12.2026
 
 Neu geschrieben für .NET 8 mit Oberfläche.

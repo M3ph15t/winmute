@@ -48,9 +48,33 @@ Gerätenamen: Ein Teil des Namens genügt, Groß-/Kleinschreibung egal, mehrere 
    → alle Lautsprecher und Mikrofone stumm.
 2. **Audiogerät wechselt** – das Standard-Wiedergabegerät oder -Mikrofon wechselt → alles stumm.
 
-Regel 2 greift bei *jedem* Wechsel, also auch, wenn sich Kopfhörer verbinden. Soll sie nur beim Rückfall
-auf die eingebauten Lautsprecher greifen, die Bedingung „Standardgerät heißt … Wiedergabe“ mit einem Teil
-von deren Namen ergänzen (Seite **Geräte** zeigt alle Namen, mit Knopf zum Kopieren).
+Regel 2 greift bei *jedem* Wechsel, also auch, wenn sich Kopfhörer verbinden. Damit die Kopfhörer trotzdem
+Ton haben, gibt es die Seite **Kopfhörer** (siehe unten). Alternativ greift die Regel nur beim Rückfall auf
+die eingebauten Lautsprecher, wenn man die Bedingung „Standardgerät heißt … Wiedergabe“ mit einem Teil von
+deren Namen ergänzt (Seite **Geräte** zeigt alle Namen, mit Knopf zum Kopieren).
+
+### Kopfhörer freigeben (seit 2.1)
+
+Auf der Seite **Kopfhörer** wählt man Ausgabegeräte aus – etwa Bluetooth- oder Funk-Kopfhörer –, die Ton
+haben dürfen, solange sie verbunden sind. Alle anderen bleiben stumm.
+
+| Ereignis | Ausgewählte Geräte |
+|---|---|
+| werden verbunden | Stummschaltung wird aufgehoben (nicht bei gesperrtem Rechner) |
+| werden getrennt | wieder stumm, soweit Windows das Gerät dann noch anspricht – sonst beim nächsten Verbinden neu geschaltet |
+| eine Regel schaltet „alle Geräte“, „alle Wiedergabegeräte“ oder das Standard-Wiedergabegerät stumm | bleiben an; das Protokoll nennt sie („freigegeben, bleibt an: …“) |
+| Sperren, Standby, Aufruf durch die Aufgabenplanung | werden ebenfalls stummgeschaltet |
+| Entsperren, Anmeldung | wieder Ton, solange der Schalter „Nach dem Entsperren wieder Ton“ an ist (Standard) |
+| Regel mit „Gerät mit Namen“ oder „betroffenes Gerät“ | gilt auch für sie – ausdrücklich ist ausdrücklich |
+
+Die Seite zeigt Bluetooth- und USB-Geräte, Kopfhörer und Headsets (Bauform laut Treiber), verbundene und
+bereits ausgewählte Geräte; der Schalter „Alle Wiedergabegeräte zeigen“ blendet den Rest ein. Ein Schalter
+wirkt sofort: Ein verbundenes Gerät wird beim Auswählen eingeschaltet, beim Abwählen stummgeschaltet.
+
+Windows führt manche Geräte mehrfach – Bluetooth-Kopfhörer z. B. zusätzlich als „… Hands-Free“
+(Telefonie-Profil) oder mit „2- …“ für Bluetooth LE Audio, Funk-Headsets mit getrennten Kanälen für Spiel
+und Chat. Freigegeben wird nur, was angehakt ist; in der Regel also den Stereo-Eintrag wählen, nicht
+„Hands-Free“. Gespeichert wird der Gerätename in `regeln.json` (`Freigaben`, `FreigabeNachEntsperren`).
 
 AutoMute hebt eine Stummschaltung nur auf, wenn eine Regel das ausdrücklich sagt – mit den
 Standardregeln also nie.
@@ -61,7 +85,7 @@ AutoMute läuft als ein Programm in zwei Rollen:
 
 | Aufruf | Wirkung |
 |---|---|
-| `AutoMute.exe` | Einstellungen öffnen (Regeln, Geräte, Protokoll, Dienst) – nur ein Fenster gleichzeitig |
+| `AutoMute.exe` | Einstellungen öffnen (Regeln, Geräte, Kopfhörer, Protokoll, Dienst) – nur ein Fenster gleichzeitig |
 | `AutoMute.exe --watch` | Hintergrunddienst, wertet die Regeln aus |
 | `AutoMute.exe Aufgabe` | Auslöser „Aufruf von außen“ mit dem Text `Aufgabe` |
 | `AutoMute.exe --beenden` | Hintergrunddienst sauber beenden |
@@ -82,9 +106,9 @@ Datei lässt die bisherigen Regeln aktiv) und `automute.log` (ab 200 KB → `aut
 
 | Ordner/Datei | Inhalt |
 |---|---|
-| `Kern/Audio.cs` | Windows Core Audio per COM (MMDevice, IAudioEndpointVolume, IMMNotificationClient) – ohne Fremdbibliothek |
+| `Kern/Audio.cs` | Windows Core Audio per COM (MMDevice, IAudioEndpointVolume, IMMNotificationClient, Bauform und Anschluss aus dem Property Store) – ohne Fremdbibliothek |
 | `Kern/Regeln.cs` | Regelmodell, Texte, JSON (System.Text.Json), Pfade, Protokoll |
-| `Kern/Regelwerk.cs` | Auswertung; über `IAudioZugriff`/`ISystemZustand` ohne echte Geräte testbar |
+| `Kern/Regelwerk.cs` | Auswertung und Kopfhörer-Freigabe; über `IAudioZugriff`/`ISystemZustand` ohne echte Geräte testbar |
 | `Kern/Waechter.cs` | Hintergrunddienst: Gerätebenachrichtigungen, Sperren/Standby (SystemEvents), Netzteil, Dateibeobachtung |
 | `Gui/` | WPF mit [WPF-UI](https://github.com/lepoco/wpfui) 4.3 (MIT) |
 | `Program.cs` | Kommandozeile |
