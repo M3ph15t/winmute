@@ -102,6 +102,7 @@ AutoMute läuft als ein Programm in zwei Rollen:
 | `AutoMute.exe Aufgabe` | Auslöser „Aufruf von außen“ mit dem Text `Aufgabe` |
 | `AutoMute.exe --beenden` | Hintergrunddienst sauber beenden |
 | `AutoMute.exe --geraete` | Audiogeräte in der Konsole auflisten |
+| `AutoMute.exe --einstellungen <Seite>` | Einstellungen direkt auf `Regeln`, `Geraete`, `GeraeteAlle`, `Kopfhoerer`, `Protokoll` oder `Info` öffnen |
 
 `einrichten.ps1` legt zwei geplante Aufgaben unter `\AutoMute\` an:
 
@@ -112,7 +113,10 @@ AutoMute läuft als ein Programm in zwei Rollen:
    pro Ereignis oft zwei oder drei Einträge im Protokoll – gewollt.
 
 Daten in `%LOCALAPPDATA%\AutoMute\`: `regeln.json` (der Dienst lädt Änderungen sofort, eine defekte
-Datei lässt die bisherigen Regeln aktiv) und `automute.log` (ab 200 KB → `automute.log.alt`).
+Datei lässt die bisherigen Regeln aktiv), `automute.log` (ab 200 KB → `automute.log.alt`) und
+`automute-stumm.txt` (Geräte, die AutoMute selbst stummgeschaltet hat; eine Geräte-ID pro Zeile).
+
+Speicherbedarf: Hintergrunddienst etwa 50 MB, Einstellungsfenster etwa 190 MB, solange es offen ist.
 
 ### Quelltext
 
@@ -141,6 +145,8 @@ dotnet run --project tests -c Release             -> Regeltests mit simulierten 
 pwsh -File tests\symbole-pruefen.ps1              -> alle Symbolnamen gibt es in WPF-UI (XAML prüft das erst zur Laufzeit)
 dotnet run --project tests\wechsel -- 3           -> Echttest: Standard-Mikrofon kurz umschalten, AutoMute muss es stummschalten;
                                                      der ursprüngliche Zustand wird wiederhergestellt (braucht zwei Mikrofone)
+dotnet run --project tests\kontext -- <Name>      -> Echttest: meldet Windows, ob AutoMute oder jemand anders ein Gerät
+                                                     umgeschaltet hat? Stellt den Zustand wieder her
 pwsh -File tests\fenster-foto.ps1 -Seite Regeln -Ziel x.png   -> Bildschirmfoto mit Wegwerf-Datenordner
 pwsh -File tests\scroll-test.ps1 -Seite GeraeteAlle           -> Mausrad-Test (Vorher/Nachher-Foto)
 pwsh -File tests\scroll-diagnose.ps1 -Seite GeraeteAlle       -> Scrollbereiche per UI Automation
@@ -148,7 +154,9 @@ pwsh -File tests\scroll-diagnose.ps1 -Seite GeraeteAlle       -> Scrollbereiche 
 
 Ist die Umgebungsvariable `AUTOMUTE_DATEN` gesetzt, nutzt AutoMute diesen Ordner statt
 `%LOCALAPPDATA%\AutoMute` und eine eigene Einzelinstanz-Sperre – Tests stören eine laufende Installation
-nicht.
+nicht. Der Mausrad-Test ist unzuverlässig, solange jemand am Rechner arbeitet (künstliche Mauseingaben
+kommen dann nicht an); maßgeblich ist in dem Fall `scroll-diagnose.ps1` (Seite scrollbar, sichtbarer
+Anteil unter 100 %).
 
 ## Entfernen
 
