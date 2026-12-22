@@ -67,7 +67,7 @@ jemand anders um (Lautstärkemischer, Taste am Headset, Geräteseite), gilt das 
 | Ereignis | Ausgewählte Geräte |
 |---|---|
 | werden verbunden | Ton bleibt, wie er ist; eine Stummschaltung durch AutoMute wird aufgehoben, eine eigene bleibt (nicht bei gesperrtem Rechner) |
-| kurz nach dem Verbinden schaltet das Gerät oder sein Treiber selbst stumm | wird innerhalb von 15 s einmal zurückgenommen (Nachkontrolle, im Protokoll mit Kennung des Urhebers) |
+| kurz nach dem Verbinden schaltet das Gerät oder sein Treiber selbst stumm | wird innerhalb von 15 s zurückgenommen, höchstens 5-mal je Verbindung (Nachkontrolle, im Protokoll mit Kennung des Urhebers) |
 | werden getrennt | keine Änderung |
 | eine Regel schaltet „alle Geräte“, „alle Wiedergabegeräte“ oder das Standard-Wiedergabegerät stumm | bleiben an; das Protokoll nennt sie („freigegeben, bleibt an: …“) |
 | Sperren, Standby, Aufruf durch die Aufgabenplanung | werden ebenfalls stummgeschaltet |
@@ -76,7 +76,7 @@ jemand anders um (Lautstärkemischer, Taste am Headset, Geräteseite), gilt das 
 
 Die Nachkontrolle gibt es, weil manche Funk-Headsets beim Einschalten ihren eigenen Stumm-Zustand an
 Windows melden – in Tests 0 bis 0,4 s nach dem Verbinden. Grenze: Wer selbst in den ersten 15 Sekunden
-stummschaltet, dem nimmt AutoMute das einmal zurück.
+stummschaltet, dem nimmt AutoMute das zurück.
 
 Die Seite zeigt Bluetooth- und USB-Geräte, Kopfhörer und Headsets (Bauform laut Treiber), verbundene und
 bereits ausgewählte Geräte; der Schalter „Alle Wiedergabegeräte zeigen“ blendet den Rest ein. Ein Schalter

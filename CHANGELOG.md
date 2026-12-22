@@ -1,5 +1,15 @@
 # Änderungen
 
+## 2.2.2 – 22.12.2026 (noch ohne Release)
+
+- **Nachkontrolle greift mehrfach:** Manche Headsets bzw. ihre Treiber schalten beim Verbinden nicht einmal,
+  sondern zweimal kurz hintereinander stumm (beobachtet: Funk-Headset mit getrennten Spiel-/Chat-Kanälen,
+  zweite Stummschaltung direkt nach dem Wechsel des Standardgeräts). 2.2.1 nahm nur die erste zurück und
+  hielt die zweite für eine Einstellung des Benutzers – das Headset blieb stumm. Jetzt nimmt AutoMute im
+  Schutzfenster (15 s) jede fremde Stummschaltung zurück, höchstens 5-mal je Verbindung, damit es keinen
+  Endlos-Wettstreit mit einem anderen Programm gibt. Das Protokoll zählt mit („2. Mal“).
+- 51 Regeltests.
+
 ## 2.2.1 – 21.12.2026
 
 - **Kopfhörer-Freigabe respektiert die eigene Stummschaltung:** Ein ausgewähltes Gerät bekommt beim

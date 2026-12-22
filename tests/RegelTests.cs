@@ -273,9 +273,14 @@ static class Program
             log.Clear();
             Pruefe(!w.FremdGeschaltet("tech", tech.Name, true, "leer") && a.Stumm["tech"] == false && log.Count == 0,
                    "doppelte, schon überholte Meldung wird ignoriert");
-            z.Jetzt = z.Jetzt.AddSeconds(2); a.Stumm["tech"] = true; log.Clear();
+            // Tims Fall 22.12.2026: Gerät/Treiber schaltet direkt nach dem Verbinden ein zweites Mal stumm
+            z.Jetzt = z.Jetzt.AddSeconds(1); a.Stumm["tech"] = true; log.Clear();
+            Pruefe(w.FremdGeschaltet("tech", tech.Name, true, "leer") && a.Stumm["tech"] == false && log.Single().Contains("2. Mal"),
+                   "zweite fremde Stummschaltung im Schutzfenster wird ebenfalls zurückgenommen");
+            for (int i = 3; i <= 5; i++) { a.Stumm["tech"] = true; w.FremdGeschaltet("tech", tech.Name, true, "leer"); }
+            a.Stumm["tech"] = true; log.Clear();
             Pruefe(!w.FremdGeschaltet("tech", tech.Name, true, "leer") && a.Stumm["tech"] && log.Single().Contains("gilt als deine Einstellung"),
-                   "nur einmal je Verbindung – die zweite gilt als Einstellung");
+                   "nach 5 Zurücknahmen gibt AutoMute nach (kein Endlos-Wettstreit)");
             a.Stumm["tech"] = false; Trenne(); Verbinde();
             z.Jetzt = z.Jetzt.AddSeconds(20); a.Stumm["tech"] = true;
             Pruefe(!w.FremdGeschaltet("tech", tech.Name, true, "leer") && a.Stumm["tech"], "nach dem Schutzfenster: von Hand stumm bleibt");
