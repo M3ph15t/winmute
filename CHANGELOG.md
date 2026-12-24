@@ -1,6 +1,6 @@
 # Änderungen
 
-## 2.3.0 – 24.12.2026 (noch ohne Release)
+## 2.3.0 – 24.12.2026
 
 - **Jeder Kopfhörer behält seinen letzten Zustand:** AutoMute speichert für jedes ausgewählte Gerät, ob du es
   zuletzt stumm- oder eingeschaltet hast (`kopfhoerer-status.json`), und stellt das beim Verbinden wieder her.
