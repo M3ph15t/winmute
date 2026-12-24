@@ -79,7 +79,7 @@ namespace AutoMute.Kern
             stummBeob.StummGeaendert += (id, stumm, kontext) =>
             {
                 if (kontext == Audio.AutoMuteKontext) return;
-                schlange.Add(() => werk.FremdGeschaltet(id, Name(id), stumm, kontext == Guid.Empty ? "leer" : kontext.ToString()));
+                schlange.Add(() => werk.FremdGeschaltet(id, Name(id), stumm, kontext));
             };
             schlange.Add(() =>
             {
@@ -100,6 +100,13 @@ namespace AutoMute.Kern
                 try { foreach (var g in audio.Geraete(true).Where(g => g.Fluss == Fluss.Wiedergabe)) stummBeob.Beobachte(g.Id); }
                 catch (Exception ex) { Protokoll.Schreibe("Stumm-Beobachtung nicht verfügbar: " + ex.Message); }
             });
+
+            void NachkontrolleSpaeter(string id, string name, int ms) =>
+                _ = System.Threading.Tasks.Task.Delay(ms).ContinueWith(_ =>
+                {
+                    try { schlange.Add(() => werk.Nachkontrolle(id, name)); } catch (InvalidOperationException) { } // Dienst endet
+                });
+            werk.Spaeter = NachkontrolleSpaeter;
 
             Audio.Beobachter beobachter = null;
             try
@@ -132,11 +139,7 @@ namespace AutoMute.Kern
                         Fluss = fluss, GeraetId = id, GeraetName = Name(id)
                     });
                     if (istAktiv && fluss == Fluss.Wiedergabe)
-                        foreach (int ms in new[] { 2500, 6000, 12000 })
-                            _ = System.Threading.Tasks.Task.Delay(ms).ContinueWith(_ =>
-                            {
-                                try { schlange.Add(() => werk.Nachkontrolle(id, Name(id))); } catch (InvalidOperationException) { } // Dienst endet
-                            });
+                        foreach (int ms in new[] { 2500, 6000, 12000 }) NachkontrolleSpaeter(id, Name(id), ms);
                 });
             }
             catch (Exception ex) { Protokoll.Schreibe("Audio-Benachrichtigungen nicht verfügbar: " + ex.Message); }

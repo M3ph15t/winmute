@@ -50,7 +50,7 @@ static class Program
     static (Regelwerk, FalschesAudio, FalscherZustand, List<string>) Neu(Konfiguration k)
     {
         var a = new FalschesAudio(); var z = new FalscherZustand(); var log = new List<string>();
-        var w = new Regelwerk(a, z) { Konfiguration = k, Log = s => { lock (log) log.Add(s); }, Merker = new SpeicherMerker() };
+        var w = new Regelwerk(a, z) { Konfiguration = k, Log = s => { lock (log) log.Add(s); }, Merker = new SpeicherMerker(), Status = new SpeicherStatus() };
         return (w, a, z, log);
     }
 
@@ -210,10 +210,10 @@ static class Program
             Pruefe(a.Stumm.GetValueOrDefault("tech") == false && a.Stumm["lsp"], "Trennen: Kopfhörer unverändert, eingebaute Lautsprecher stumm");
 
             // Von Hand stummgeschaltet -> bleibt beim Neuverbinden stumm
-            a.Stumm["tech"] = true; // Benutzer hat es selbst stummgeschaltet (Merker kennt es nicht)
+            Verbinde(); a.Stumm["tech"] = true; w.FremdGeschaltet("tech", tech.Name, true, Guid.Empty); Trenne();
             log.Clear(); Verbinde(); WirdStandard();
-            Pruefe(a.Stumm["tech"] && log.Any(l => l.Contains("von Hand stummgeschaltet, bleibt stumm")), "Von Hand stumm: bleibt beim Verbinden stumm");
-            a.Stumm["tech"] = false; Trenne();
+            Pruefe(a.Stumm["tech"] && log.Any(l => l.Contains("-> stumm (wie gespeichert)")), "Von Hand stumm: bleibt beim Verbinden stumm");
+            a.Stumm["tech"] = false; w.FremdGeschaltet("tech", tech.Name, false, Guid.Empty); Trenne();
 
             // Sperren schaltet auch die Kopfhörer stumm (AutoMute merkt sich das) -> Entsperren bzw. Neuverbinden: wieder Ton
             Verbinde();
@@ -228,13 +228,13 @@ static class Program
 
             w.Verarbeite(new Ereignis { Typ = AusloeserTyp.Gesperrt });
             Trenne(); log.Clear(); Verbinde();
-            Pruefe(a.Stumm["tech"] == false && log.Any(l => l.Contains("AutoMute hatte es stummgeschaltet")), "Beim Sperren getrennt, später verbunden: wieder Ton");
+            Pruefe(a.Stumm["tech"] == false && log.Any(l => l.Contains("-> Ton an (wie gespeichert)")), "Beim Sperren getrennt, später verbunden: wieder Ton");
 
             // Schon vorher stumm -> Sperren übernimmt es nicht in den Merker -> Entsperren lässt es stumm
-            a.Stumm["tech"] = true;
+            a.Stumm["tech"] = true; w.FremdGeschaltet("tech", tech.Name, true, Guid.Empty);
             w.Verarbeite(new Ereignis { Typ = AusloeserTyp.Gesperrt }); w.Verarbeite(new Ereignis { Typ = AusloeserTyp.Entsperrt });
             Pruefe(a.Stumm["tech"] && !m.Enthaelt("tech"), "War schon von Hand stumm: Entsperren lässt es stumm");
-            a.Stumm["tech"] = false;
+            a.Stumm["tech"] = false; w.FremdGeschaltet("tech", tech.Name, false, Guid.Empty);
 
             k.FreigabeNachEntsperren = false;
             w.Verarbeite(new Ereignis { Typ = AusloeserTyp.Gesperrt }); w.Verarbeite(new Ereignis { Typ = AusloeserTyp.Entsperrt });
@@ -263,35 +263,62 @@ static class Program
             var k3 = System.Text.Json.JsonSerializer.Deserialize<Konfiguration>("{\"Regeln\": []}", Konfiguration.JsonOptionen);
             Pruefe(json.Contains("\"Freigaben\"") && k3.Freigaben.Count == 0 && k3.FreigabeNachEntsperren, "Alte regeln.json ohne Freigaben lädt mit Vorgaben");
 
-            // Nachzügler: Gerät/Treiber schaltet kurz nach dem Verbinden selbst stumm
+            // Realtek-Audiodienst spiegelt die Stummschaltung der Lautsprecher auf die Kopfhörer
+            var rtk = Audio.RealtekKontext;
+            var spaeter = new List<int>(); w.Spaeter = (_, _, ms) => spaeter.Add(ms);
             w.Konfiguration = k; a.Stumm.Clear(); tech.Status = 4;
-            z.Jetzt = new DateTime(2026, 12, 21, 14, 0, 0);
+            z.Jetzt = new DateTime(2026, 12, 24, 17, 0, 0);
             Verbinde(); log.Clear();
-            z.Jetzt = z.Jetzt.AddSeconds(3); a.Stumm["tech"] = true;
-            Pruefe(w.FremdGeschaltet("tech", tech.Name, true, "leer") && a.Stumm["tech"] == false && log.Single().StartsWith("Nachkontrolle: Kopfhörer (Technics EAH-AZ100) wurde 3,0 s"),
-                   "Fremde Stummschaltung 3 s nach dem Verbinden wird zurückgenommen: " + log.LastOrDefault());
+            a.Stumm["tech"] = true;
+            Pruefe(w.FremdGeschaltet("tech", tech.Name, true, rtk) && !a.Stumm["tech"] && w.Status.Stumm(tech.Name) == false, "Realtek schaltet stumm: zurückgenommen, gespeichert bleibt „Ton an“");
             log.Clear();
-            Pruefe(!w.FremdGeschaltet("tech", tech.Name, true, "leer") && a.Stumm["tech"] == false && log.Count == 0,
-                   "doppelte, schon überholte Meldung wird ignoriert");
-            // Tims Fall 22.12.2026: Gerät/Treiber schaltet direkt nach dem Verbinden ein zweites Mal stumm
-            z.Jetzt = z.Jetzt.AddSeconds(1); a.Stumm["tech"] = true; log.Clear();
-            Pruefe(w.FremdGeschaltet("tech", tech.Name, true, "leer") && a.Stumm["tech"] == false && log.Single().Contains("2. Mal"),
-                   "zweite fremde Stummschaltung im Schutzfenster wird ebenfalls zurückgenommen");
-            for (int i = 3; i <= 5; i++) { a.Stumm["tech"] = true; w.FremdGeschaltet("tech", tech.Name, true, "leer"); }
-            a.Stumm["tech"] = true; log.Clear();
-            Pruefe(!w.FremdGeschaltet("tech", tech.Name, true, "leer") && a.Stumm["tech"] && log.Single().Contains("gilt als deine Einstellung"),
-                   "nach 5 Zurücknahmen gibt AutoMute nach (kein Endlos-Wettstreit)");
-            a.Stumm["tech"] = false; Trenne(); Verbinde();
-            z.Jetzt = z.Jetzt.AddSeconds(20); a.Stumm["tech"] = true;
-            Pruefe(!w.FremdGeschaltet("tech", tech.Name, true, "leer") && a.Stumm["tech"], "nach dem Schutzfenster: von Hand stumm bleibt");
-            a.Stumm["tech"] = false; Trenne(); z.Jetzt = z.Jetzt.AddSeconds(1); Verbinde();
-            z.Jetzt = z.Jetzt.AddSeconds(4); a.Stumm["tech"] = true; log.Clear();
+            Pruefe(!w.FremdGeschaltet("tech", tech.Name, true, rtk) && !a.Stumm["tech"] && log.Count == 0, "doppelte, schon überholte Meldung wird ignoriert");
+            // Beobachtet am 24.12.2026: mehr Stummschaltungen hintereinander, als sofort zurückgenommen werden
+            for (int i = 2; i <= 4; i++) { a.Stumm["tech"] = true; w.FremdGeschaltet("tech", tech.Name, true, rtk); }
+            Pruefe(a.Stumm["tech"] && spaeter.SequenceEqual(new[] { 700 }) && w.Status.Stumm(tech.Name) == false, "nach 3 Sofortversuchen: später erneut, nie als Benutzer-Einstellung gespeichert");
             w.Nachkontrolle("tech", tech.Name);
-            Pruefe(a.Stumm["tech"] == false && log.Single().Contains("ohne dass AutoMute es geschaltet hat"), "Rückfall-Prüfung ohne Meldung nimmt es zurück");
-            a.Stumm["tech"] = true; Trenne(); log.Clear(); Verbinde();
-            Pruefe(a.Stumm["tech"] && log.Single().Contains("von Hand"), "war beim Verbinden schon von Hand stumm: kein Schutzfenster");
-            z.Jetzt = z.Jetzt.AddSeconds(2); w.Nachkontrolle("tech", tech.Name);
-            Pruefe(a.Stumm["tech"], "… und keine Nachkontrolle");
+            Pruefe(!a.Stumm["tech"], "Nachkontrolle nach der Pause stellt den Ton wieder her");
+            for (int i = 0; i < 20; i++) { a.Stumm["tech"] = true; w.FremdGeschaltet("tech", tech.Name, true, rtk); }
+            Pruefe(spaeter.SequenceEqual(Regelwerk.PausenMs) && log.Count(l => l.Contains("gibt vorerst auf")) == 1, "Dauerstreit: begrenzt viele Versuche, eine Meldung");
+            Trenne(); Verbinde();
+            Pruefe(!a.Stumm["tech"], "nächstes Verbinden: trotzdem wieder Ton");
+            z.Jetzt = z.Jetzt.AddMinutes(10); a.Stumm["tech"] = true;
+            Pruefe(w.FremdGeschaltet("tech", tech.Name, true, rtk) && !a.Stumm["tech"], "auch lange nach dem Verbinden zählt Realtek nicht als Benutzer");
+
+            // Eigene Einstellung gilt sofort nach dem Verbinden und wird auch gegen Realtek gehalten
+            Trenne(); Verbinde(); a.Stumm["tech"] = true;
+            Pruefe(!w.FremdGeschaltet("tech", tech.Name, true, Guid.Empty) && a.Stumm["tech"] && w.Status.Stumm(tech.Name) == true, "von Hand stumm direkt nach dem Verbinden: bleibt und ist gespeichert");
+            a.Stumm["tech"] = false;
+            Pruefe(w.FremdGeschaltet("tech", tech.Name, false, rtk) && a.Stumm["tech"], "Realtek schaltet ein, obwohl von Hand stumm: wieder stumm");
+
+            // Windows nummeriert um (neu gekoppelt): neue Kennung, neuer Name, gleicher Kopfhörer
+            Trenne();
+            var tech3 = new AudioGeraet { Id = "tech3", Name = "Kopfhörer (3- Technics EAH-AZ100)", Fluss = Fluss.Wiedergabe, Status = 1 };
+            a.Liste.Add(tech3); a.Stumm["tech3"] = false;
+            void Verbinde3() => w.Verarbeite(new Ereignis { Typ = AusloeserTyp.GeraetVerbunden, Fluss = Fluss.Wiedergabe, GeraetId = "tech3", GeraetName = tech3.Name });
+            Verbinde3();
+            Pruefe(a.Stumm["tech3"], "umnummeriert („3- …“): gespeichertes „stumm“ gilt weiter");
+            a.Stumm["tech3"] = false; w.FremdGeschaltet("tech3", tech3.Name, false, Guid.Empty);
+            w.Verarbeite(new Ereignis { Typ = AusloeserTyp.StandardGeaendert, Fluss = Fluss.Wiedergabe, GeraetId = "tech3", GeraetName = tech3.Name, VorherId = "lsp" });
+            Pruefe(!a.Stumm["tech3"] && a.Stumm["lsp"], "umnummeriert: Freigabe gilt weiter, Standardwechsel lässt den Ton an");
+            Pruefe(!k.IstFreigegeben("Kopfhörer (Technics EAH-AZ100 Hands-Free)") && !k.IstFreigegeben("Kopfhörer (HDB 630)"), "andere Geräte sind dadurch nicht freigegeben");
+
+            // Jeder Kopfhörer hat seinen eigenen Zustand
+            k.Freigaben.Add("Kopfhörer (HDB 630)");
+            var hdb = new AudioGeraet { Id = "hdb", Name = "Kopfhörer (HDB 630)", Fluss = Fluss.Wiedergabe, Status = 1 };
+            a.Liste.Add(hdb); a.Stumm["hdb"] = true; w.FremdGeschaltet("hdb", hdb.Name, true, Guid.Empty);
+            Pruefe(w.Status.Stumm(hdb.Name) == true && w.Status.Stumm(tech3.Name) == false, "HDB stumm, Technics an: getrennt gespeichert");
+
+            // Sperren/Standby: Realtek war schneller, trotzdem darf die Rücknahme den Ton nicht wieder einschalten
+            a.Stumm["tech3"] = true; // Realtek
+            w.Verarbeite(new Ereignis { Typ = AusloeserTyp.Standby });
+            w.FremdGeschaltet("tech3", tech3.Name, true, rtk); w.Nachkontrolle("tech3", tech3.Name);
+            Pruefe(a.Stumm["tech3"], "Standby: bleibt stumm, auch wenn Realtek zuerst geschaltet hat");
+            w.Verarbeite(new Ereignis { Typ = AusloeserTyp.Aufgewacht });
+            Pruefe(!a.Stumm["tech3"] && a.Stumm["hdb"], "Aufwachen: Technics wieder an, HDB bleibt stumm");
+
+            var ds = new DateiStatus(); ds.Setze("Kopfhörer (2- X)", true);
+            Pruefe(new DateiStatus().Stumm("Kopfhörer (X)") == true && ds.Stumm("Kopfhörer (Y)") == null, "Status-Datei: speichern und ohne Nummer wiederfinden");
 
             var dm = new DateiMerker();
             Pruefe(dm.Setze("x1", true) && dm.Enthaelt("x1") && !dm.Setze("x1", true) && dm.Setze("x1", false) && !dm.Enthaelt("x1"), "Datei-Merker: setzen, lesen, entfernen");

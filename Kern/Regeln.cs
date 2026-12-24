@@ -280,8 +280,8 @@ namespace AutoMute.Kern
         public List<Regel> Regeln { get; set; } = new();
 
         /// <summary>
-        /// Ausgabegeräte (genauer Name), die Ton haben dürfen, solange sie verbunden sind: Beim Verbinden wird ihre
-        /// Stummschaltung aufgehoben, beim Trennen wieder gesetzt. Regeln, die „alle“ bzw. das Standardgerät stummschalten,
+        /// Ausgabegeräte (Name, Windows-Nummer egal), die ihren letzten vom Benutzer gewählten Zustand behalten
+        /// (ohne eigene Wahl: Ton an). Regeln, die „alle“ bzw. das Standardgerät stummschalten,
         /// lassen sie aus – außer beim Sperren, im Standby und beim Aufruf durch die Aufgabenplanung.
         /// </summary>
         public List<string> Freigaben { get; set; } = new();
@@ -289,7 +289,7 @@ namespace AutoMute.Kern
         public bool FreigabeNachEntsperren { get; set; } = true;
 
         public bool IstFreigegeben(string name) =>
-            !string.IsNullOrWhiteSpace(name) && Freigaben.Any(f => string.Equals(f?.Trim(), name.Trim(), StringComparison.OrdinalIgnoreCase));
+            !string.IsNullOrWhiteSpace(name) && Freigaben.Any(f => Geraetename.Gleich(f, name));
 
         public static readonly JsonSerializerOptions JsonOptionen = new()
         {
@@ -336,6 +336,18 @@ namespace AutoMute.Kern
             File.WriteAllText(tmp, JsonSerializer.Serialize(this, JsonOptionen));
             File.Move(tmp, pfad, true);
         }
+    }
+
+    /// <summary>
+    /// Windows nummeriert ein Gerät beim Neukoppeln oder Treiberwechsel um: „Kopfhörer (X)“, „Kopfhörer (2- X)“,
+    /// „Kopfhörer (3- X)“ sind derselbe Kopfhörer. Verglichen wird deshalb ohne diese Nummer.
+    /// </summary>
+    public static class Geraetename
+    {
+        static readonly System.Text.RegularExpressions.Regex Nummer = new(@"\(\d+- ?");
+        public static string OhneNummer(string name) => Nummer.Replace((name ?? "").Trim(), "(", 1);
+        public static bool Gleich(string a, string b) =>
+            !string.IsNullOrWhiteSpace(a) && string.Equals(OhneNummer(a), OhneNummer(b), StringComparison.OrdinalIgnoreCase);
     }
 
     public static class Pfade
@@ -404,6 +416,59 @@ namespace AutoMute.Kern
                 try { Directory.CreateDirectory(Pfade.Ordner); File.WriteAllLines(Datei, s.OrderBy(x => x)); } catch { return false; }
                 return true;
             });
+        }
+    }
+
+    /// <summary>Letzter vom Benutzer gewählter Zustand je Kopfhörer (Name ohne Windows-Nummer); null = noch nie umgeschaltet.</summary>
+    public interface IStatusSpeicher
+    {
+        bool? Stumm(string name);
+        void Setze(string name, bool stumm);
+    }
+
+    public sealed class SpeicherStatus : IStatusSpeicher
+    {
+        readonly Dictionary<string, bool> _s = new(StringComparer.OrdinalIgnoreCase);
+        public bool? Stumm(string name) { lock (_s) return _s.TryGetValue(Geraetename.OhneNummer(name), out var v) ? v : null; }
+        public void Setze(string name, bool stumm) { lock (_s) _s[Geraetename.OhneNummer(name)] = stumm; }
+    }
+
+    /// <summary>Datei kopfhoerer-status.json im Datenordner: Gerätename → true (stumm) / false (Ton an).</summary>
+    public sealed class DateiStatus : IStatusSpeicher
+    {
+        static readonly object Sperre = new();
+        static string Datei => Path.Combine(Pfade.Ordner, "kopfhoerer-status.json");
+
+        static Dictionary<string, bool> Lesen()
+        {
+            try
+            {
+                if (File.Exists(Datei))
+                    return new(JsonSerializer.Deserialize<Dictionary<string, bool>>(File.ReadAllText(Datei)), StringComparer.OrdinalIgnoreCase);
+            }
+            catch (Exception ex) { Protokoll.Schreibe("kopfhoerer-status.json nicht lesbar: " + ex.Message); }
+            return new(StringComparer.OrdinalIgnoreCase);
+        }
+
+        public bool? Stumm(string name) { lock (Sperre) return Lesen().TryGetValue(Geraetename.OhneNummer(name), out var v) ? v : null; }
+
+        public void Setze(string name, bool stumm)
+        {
+            string schluessel = Geraetename.OhneNummer(name);
+            if (schluessel.Length == 0) return;
+            lock (Sperre)
+            {
+                var s = Lesen();
+                if (s.TryGetValue(schluessel, out var alt) && alt == stumm) return;
+                s[schluessel] = stumm;
+                try
+                {
+                    Directory.CreateDirectory(Pfade.Ordner);
+                    File.WriteAllText(Datei + ".neu", JsonSerializer.Serialize(s, Konfiguration.JsonOptionen));
+                    File.Move(Datei + ".neu", Datei, true);
+                }
+                catch (Exception ex) { Protokoll.Schreibe("Kopfhörer-Status nicht gespeichert: " + ex.Message); }
+            }
         }
     }
 

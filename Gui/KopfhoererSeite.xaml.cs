@@ -76,12 +76,12 @@ namespace AutoMute.Gui
             try
             {
                 var geraete = new Audio().Geraete(false).Where(g => g.Fluss == Fluss.Wiedergabe && !string.IsNullOrWhiteSpace(g.Name)).ToList();
-                var liste = geraete.GroupBy(g => g.Name.Trim(), StringComparer.OrdinalIgnoreCase).Select(gr =>
+                var liste = geraete.GroupBy(g => Geraetename.OhneNummer(g.Name), StringComparer.OrdinalIgnoreCase).Select(gr =>
                 {
                     var aktive = gr.Where(g => g.Aktiv).ToList();
                     return new FreigabeAnzeige
                     {
-                        Name = gr.First().Name.Trim(),
+                        Name = gr.Key,
                         Frei = K.IstFreigegeben(gr.Key),
                         Aktiv = aktive.Count > 0,
                         Stumm = aktive.Count == 0 ? null : aktive.Any(g => g.Stumm == true),
@@ -91,8 +91,8 @@ namespace AutoMute.Gui
                     };
                 }).ToList();
                 // Freigaben, die Windows gerade nicht kennt, trotzdem zeigen – sonst ließen sie sich nicht mehr abwählen
-                foreach (var f in K.Freigaben.Where(f => !string.IsNullOrWhiteSpace(f) && liste.All(a => !a.Name.Equals(f.Trim(), StringComparison.OrdinalIgnoreCase))))
-                    liste.Add(new FreigabeAnzeige { Name = f.Trim(), Frei = true, Bekannt = false });
+                foreach (var f in K.Freigaben.Where(f => !string.IsNullOrWhiteSpace(f) && liste.All(a => !Geraetename.Gleich(a.Name, f))))
+                    liste.Add(new FreigabeAnzeige { Name = Geraetename.OhneNummer(f), Frei = true, Bekannt = false });
 
                 if (AlleZeigen.IsChecked != true)
                     liste = liste.Where(a => a.Frei || a.Aktiv || a.Bauform is 3 or 5 || a.Anschluss != null).ToList();
@@ -119,7 +119,7 @@ namespace AutoMute.Gui
         {
             if ((sender as FrameworkElement)?.DataContext is not FreigabeAnzeige a) return;
             bool frei = (sender as System.Windows.Controls.Primitives.ToggleButton)?.IsChecked == true;
-            K.Freigaben.RemoveAll(f => string.Equals(f?.Trim(), a.Name, StringComparison.OrdinalIgnoreCase));
+            K.Freigaben.RemoveAll(f => Geraetename.Gleich(f, a.Name));
             if (frei) K.Freigaben.Add(a.Name);
             if (!Speichern()) { Laden(); return; }
 
@@ -133,6 +133,7 @@ namespace AutoMute.Gui
                 {
                     var vonAutoMute = a.AktiveIds.Where(id => audio.IstStumm(id) == true && merker.Enthaelt(id)).ToList();
                     foreach (var id in vonAutoMute) if (audio.SetzeStumm(id, false)) merker.Setze(id, false);
+                    new DateiStatus().Setze(a.Name, vonAutoMute.Count == 0 && a.Stumm == true); // ab jetzt gilt, was gerade eingestellt ist
                     text = vonAutoMute.Count > 0 ? "Ausgewählt – Ton ist jetzt an."
                          : a.Stumm == true ? "Ausgewählt. Es ist von Hand stummgeschaltet und bleibt es, bis du es selbst einschaltest."
                          : "Ausgewählt – hat Ton und behält ihn, solange es verbunden ist.";

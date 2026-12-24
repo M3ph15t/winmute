@@ -1,5 +1,18 @@
 # Änderungen
 
+## 2.3.0 – 24.12.2026 (noch ohne Release)
+
+- **Jeder Kopfhörer behält seinen letzten Zustand:** AutoMute speichert für jedes ausgewählte Gerät, ob du es
+  zuletzt stumm- oder eingeschaltet hast (`kopfhoerer-status.json`), und stellt das beim Verbinden wieder her.
+- **Windows-Nummern sind egal:** „Kopfhörer (X)“, „Kopfhörer (2- X)“ und „Kopfhörer (3- X)“ gelten als derselbe
+  Kopfhörer. Vorher verlor ein neu gekoppeltes Gerät seine Freigabe und wurde stummgeschaltet.
+- **Realtek-Audiodienst erkannt:** Die fremden Stummschaltungen nach dem Verbinden stammen von
+  `RtkAudUService64.exe`, der die Stummschaltung der eingebauten Lautsprecher auf andere Geräte überträgt. Sie
+  zählen nie mehr als Einstellung des Benutzers und werden jederzeit zurückgenommen: 3-mal sofort, danach mit
+  wachsendem Abstand (0,7 bis 12 s). Vorher gab AutoMute nach 5 Versuchen in 0,2 s auf und merkte sich „stumm“.
+- Das 15-s-Schutzfenster entfällt: Wer direkt nach dem Verbinden selbst stummschaltet, behält das.
+- 59 Regeltests.
+
 ## 2.2.2 – 22.12.2026 (noch ohne Release)
 
 - **Nachkontrolle greift mehrfach:** Manche Headsets bzw. ihre Treiber schalten beim Verbinden nicht einmal,

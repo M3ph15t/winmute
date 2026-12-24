@@ -149,6 +149,12 @@ namespace AutoMute.Kern
         /// <summary>Kennung, mit der AutoMute schaltet – so lassen sich eigene von fremden Änderungen unterscheiden.</summary>
         public static readonly Guid AutoMuteKontext = new("3f0a9c1e-6b7d-4e2a-9c51-a0d7e4b2c813");
 
+        /// <summary>
+        /// Kennung des Realtek-Audiodienstes (RtkAudUService64.exe). Er gleicht die Stummschaltung der eingebauten
+        /// Lautsprecher mit anderen Wiedergabegeräten ab – das ist nie eine Entscheidung des Benutzers.
+        /// </summary>
+        public static readonly Guid RealtekKontext = new("1d214c76-748d-4a8f-9c4e-f67ab91c6891");
+
         /// <summary>Schalten durch AutoMute (Regeln, Freigabe).</summary>
         public bool SetzeStumm(string id, bool stumm) => SetzeStumm(id, stumm, false);
 

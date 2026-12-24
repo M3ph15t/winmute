@@ -96,71 +96,91 @@ namespace AutoMute.Kern
 
         public Action<string> Log { get; set; } = Protokoll.Schreibe;
         public IStummMerker Merker { get; set; } = new DateiMerker();
-        /// <summary>So lange nach dem Verbinden gilt eine fremde Stummschaltung als Nachzügler von Gerät/Treiber.</summary>
-        public TimeSpan Schutzzeit { get; set; } = TimeSpan.FromSeconds(15);
-        readonly Dictionary<string, DateTime> _verbundenUm = new();
-        readonly Dictionary<string, int> _zurueckgenommen = new();
-        /// <summary>Höchstens so oft wird je Verbindung eine fremde Stummschaltung zurückgenommen (kein Endlos-Wettstreit).</summary>
-        public int MaxZuruecknahmen { get; set; } = 5;
+        /// <summary>Letzter vom Benutzer gewählter Zustand je freigegebenem Kopfhörer.</summary>
+        public IStatusSpeicher Status { get; set; } = new DateiStatus();
+        /// <summary>Bittet den Dienst, Nachkontrolle(id, name) nach so vielen Millisekunden aufzurufen.</summary>
+        public Action<string, string, int> Spaeter { get; set; } = (_, _, _) => { };
 
-        /// <summary>true, wenn im Schutzfenster noch eine Zurücknahme erlaubt ist; zählt sie dann mit.</summary>
-        bool Zuruecknehmen(string id, out double sekunden, out int nr)
+        /// <summary>So oft wird sofort korrigiert; danach nur noch mit wachsendem Abstand (kein Endlos-Wettstreit).</summary>
+        public const int SofortVersuche = 3;
+        public static readonly int[] PausenMs = { 700, 1500, 3000, 6000, 12000 };
+        /// <summary>Nach so langer Ruhe beginnt die Zählung von vorn.</summary>
+        static readonly TimeSpan Ruhe = TimeSpan.FromSeconds(30);
+        readonly Dictionary<string, (int Nr, DateTime Zuletzt)> _korrekturen = new();
+
+        /// <summary>Soll-Zustand eines freigegebenen Geräts: wie zuletzt vom Benutzer gewählt, sonst Ton an.</summary>
+        bool SollStumm(string name) => Status.Stumm(name) ?? false;
+
+        int NaechsteKorrektur(string id)
         {
-            nr = 0;
-            if (!ImSchutz(id, out sekunden)) return false;
             lock (_sperre)
             {
-                _zurueckgenommen.TryGetValue(id, out nr);
-                if (nr >= MaxZuruecknahmen) return false;
-                _zurueckgenommen[id] = ++nr;
-                return true;
+                int nr = _korrekturen.TryGetValue(id, out var k) && _sys.Jetzt - k.Zuletzt < Ruhe ? k.Nr + 1 : 1;
+                _korrekturen[id] = (nr, _sys.Jetzt);
+                return nr;
             }
         }
 
-        bool ImSchutz(string id, out double sekunden)
+        /// <summary>Stellt den Soll-Zustand her. Hat AutoMute das Gerät inzwischen selbst stummgeschaltet (Sperren, Standby), gilt das.</summary>
+        bool SollHerstellen(string id, bool soll)
         {
-            sekunden = 0;
-            lock (_sperre)
-            {
-                if (id == null || !_verbundenUm.TryGetValue(id, out var t)) return false;
-                sekunden = (_sys.Jetzt - t).TotalSeconds;
-                if (sekunden <= Schutzzeit.TotalSeconds) return true;
-                _verbundenUm.Remove(id);
-                return false;
-            }
+            bool ok = _audio.SetzeStumm(id, soll);
+            if (!soll && Merker.Enthaelt(id)) _audio.SetzeStumm(id, true); // Aufgaben-Aufruf kam dazwischen
+            return ok;
         }
 
         /// <summary>
-        /// Jemand anders als AutoMute hat die Stummschaltung eines Wiedergabegeräts geändert. Kurz nach dem Verbinden
-        /// eines freigegebenen Geräts ist das der Nachzügler von Gerät oder Treiber und wird einmal zurückgenommen;
-        /// sonst gilt es als Einstellung des Benutzers. Liefert true, wenn zurückgenommen wurde.
+        /// Jemand anders als AutoMute hat die Stummschaltung eines Wiedergabegeräts geändert. Der Realtek-Dienst zählt nie
+        /// als Benutzer: Was er an einem freigegebenen Gerät verstellt, wird zurückgenommen. Alles andere ist die
+        /// Einstellung des Benutzers und wird gespeichert. Liefert true, wenn zurückgenommen wurde.
         /// </summary>
-        public bool FremdGeschaltet(string id, string name, bool stumm, string kontext)
+        public bool FremdGeschaltet(string id, string name, bool stumm, Guid kontext)
         {
             // Windows meldet eine Änderung manchmal doppelt; ist der Zustand inzwischen ein anderer
             // (z. B. schon zurückgenommen), ist die Meldung überholt.
             if (_audio.IstStumm(id) is bool jetzt && jetzt != stumm) return false;
-            var k = Konfiguration;
-            bool frei = k.IstFreigegeben(name);
-            if (stumm && frei && !_sys.Gesperrt && Zuruecknehmen(id, out double s, out int nr))
+            bool frei = Konfiguration.IstFreigegeben(name);
+            string wie = stumm ? "stummgeschaltet" : "eingeschaltet";
+
+            if (kontext == Audio.RealtekKontext)
             {
-                bool ok = _audio.SetzeStumm(id, false);
-                Log($"Nachkontrolle: {name} wurde {s:0.0} s nach dem Verbinden von außen stummgeschaltet (Kontext {kontext}, {nr}. Mal) -> " + (ok ? "Ton wieder an" : "ließ sich nicht zurücknehmen"));
+                if (!frei)
+                {
+                    if (!stumm && Merker.Setze(id, false)) Log($"{name}: vom Realtek-Audiodienst eingeschaltet");
+                    return false;
+                }
+                bool soll = SollStumm(name);
+                if (stumm == soll || _sys.Gesperrt || Merker.Enthaelt(id)) return false;
+                int nr = NaechsteKorrektur(id);
+                if (nr > SofortVersuche)
+                {
+                    int i = nr - SofortVersuche - 1;
+                    if (i < PausenMs.Length) Spaeter(id, name, PausenMs[i]);
+                    else if (i == PausenMs.Length) Log($"{name}: Realtek-Audiodienst schaltet immer wieder um, AutoMute gibt vorerst auf (gespeichert bleibt: {(soll ? "stumm" : "Ton an")})");
+                    return false;
+                }
+                bool ok = SollHerstellen(id, soll);
+                Log($"{name}: vom Realtek-Audiodienst {wie} ({nr}. Mal) -> " + (!ok ? "ließ sich nicht zurücknehmen" : soll ? "wieder stumm" : "Ton wieder an"));
                 return ok;
             }
+
             bool warGemerkt = Merker.Setze(id, false);
+            if (frei) Status.Setze(name, stumm);
             if (frei || warGemerkt)
-                Log($"{name}: von außen {(stumm ? "stummgeschaltet" : "eingeschaltet")} (Kontext {kontext}) – gilt als deine Einstellung");
+                Log($"{name}: von außen {wie} (Kontext {(kontext == Guid.Empty ? "leer" : kontext)}) – gilt als deine Einstellung{(frei ? " und ist gespeichert" : "")}");
             return false;
         }
 
-        /// <summary>Rückfall ohne Meldung: kurz nach dem Verbinden nachsehen, ob das Gerät noch Ton hat.</summary>
+        /// <summary>Kurz nach dem Verbinden bzw. nach einem Wettstreit nachsehen, ob das Gerät noch seinen gespeicherten Zustand hat.</summary>
         public void Nachkontrolle(string id, string name)
         {
-            if (_sys.Gesperrt || _audio.IstStumm(id) != true || !Zuruecknehmen(id, out double s, out _)) return;
-            bool ok = _audio.SetzeStumm(id, false);
-            Log($"Nachkontrolle: {name} war {s:0.0} s nach dem Verbinden stumm, ohne dass AutoMute es geschaltet hat -> " + (ok ? "Ton wieder an" : "ließ sich nicht zurücknehmen"));
+            if (_sys.Gesperrt || Merker.Enthaelt(id) || !Konfiguration.IstFreigegeben(name)) return;
+            bool soll = SollStumm(name);
+            if (_audio.IstStumm(id) is not bool ist || ist == soll) return;
+            bool ok = SollHerstellen(id, soll);
+            Log($"Nachkontrolle: {name} -> " + (!ok ? "ließ sich nicht umschalten" : soll ? "wieder stumm wie gespeichert" : "Ton wieder an wie gespeichert"));
         }
+
         /// <summary>Gleiche Regel + gleicher Auslöser + gleiche Richtung innerhalb dieser Zeit wird nur einmal ausgeführt.</summary>
         public TimeSpan Sperrzeit { get; set; } = TimeSpan.FromMilliseconds(1500);
 
@@ -214,7 +234,7 @@ namespace AutoMute.Kern
             e != null && e.Typ is not (AusloeserTyp.Gesperrt or AusloeserTyp.Standby or AusloeserTyp.Aufruf) && !_sys.Gesperrt;
 
         /// <summary>
-        /// Freigegebene Ausgabegeräte: beim Verbinden Ton an, beim Trennen wieder stumm; auf Wunsch auch nach dem
+        /// Freigegebene Ausgabegeräte: beim Verbinden den gespeicherten Zustand herstellen; auf Wunsch auch nach dem
         /// Entsperren bzw. beim Start des Dienstes. Läuft nach den Regeln desselben Ereignisses.
         /// </summary>
         void FreigabeAnwenden(Ereignis e)
@@ -222,7 +242,7 @@ namespace AutoMute.Kern
             var k = Konfiguration;
             if (k.Freigaben.Count == 0) return;
 
-            if (e.Typ == AusloeserTyp.GeraetGetrennt) { lock (_sperre) { _verbundenUm.Remove(e.GeraetId ?? ""); _zurueckgenommen.Remove(e.GeraetId ?? ""); } return; }
+            if (e.Typ == AusloeserTyp.GeraetGetrennt) { lock (_sperre) _korrekturen.Remove(e.GeraetId ?? ""); return; }
             // Beim Trennen bleibt die Stummschaltung des Geräts, wie sie ist (es ist ja weg); die eingebauten
             // Lautsprecher, auf die Windows zurückfällt, schaltet die Regel „Audiogerät wechselt“ stumm.
             bool verbunden = e.Typ == AusloeserTyp.GeraetVerbunden && e.Fluss != Fluss.Aufnahme && k.IstFreigegeben(e.GeraetName);
@@ -236,26 +256,20 @@ namespace AutoMute.Kern
 
             if (verbunden)
             {
-                bool? stumm = _audio.IstStumm(e.GeraetId);
-                if (stumm == false)
-                {
-                    lock (_sperre) { _verbundenUm[e.GeraetId] = _sys.Jetzt; _zurueckgenommen.Remove(e.GeraetId); }
-                    Log($"Freigabe: {e.Beschreibung} -> hat Ton");
-                    return;
-                }
-                if (stumm == true && !Merker.Enthaelt(e.GeraetId)) { Log($"Freigabe: {e.Beschreibung} -> war von Hand stummgeschaltet, bleibt stumm"); return; }
-                bool ok = _audio.SetzeStumm(e.GeraetId, false);
-                if (ok) { Merker.Setze(e.GeraetId, false); lock (_sperre) { _verbundenUm[e.GeraetId] = _sys.Jetzt; _zurueckgenommen.Remove(e.GeraetId); } }
-                Log($"Freigabe: {e.Beschreibung} -> " + (ok ? "Ton an (AutoMute hatte es stummgeschaltet)" : "Stummschaltung ließ sich nicht aufheben"));
+                bool soll = SollStumm(e.GeraetName);
+                string woher = Status.Stumm(e.GeraetName) == null ? "noch nichts gespeichert" : "wie gespeichert";
+                Merker.Setze(e.GeraetId, false);
+                bool ok = _audio.IstStumm(e.GeraetId) == soll || _audio.SetzeStumm(e.GeraetId, soll);
+                Log($"Freigabe: {e.Beschreibung} -> " + (ok ? (soll ? "stumm" : "Ton an") + $" ({woher})" : "ließ sich nicht umschalten"));
                 return;
             }
 
-            // Entsperren/Anmeldung: nur, was AutoMute selbst stummgeschaltet hat
+            // Entsperren/Anmeldung: alles außer dem, was der Benutzer selbst stummgeschaltet hat
             var ziele = _audio.Geraete(true)
-                .Where(g => g.Fluss == Fluss.Wiedergabe && k.IstFreigegeben(g.Name) && Merker.Enthaelt(g.Id) && _audio.IstStumm(g.Id) == true).ToList();
+                .Where(g => g.Fluss == Fluss.Wiedergabe && k.IstFreigegeben(g.Name) && !SollStumm(g.Name) && _audio.IstStumm(g.Id) == true).ToList();
             if (ziele.Count == 0) return;
+            foreach (var g in ziele) Merker.Setze(g.Id, false);
             var an = ziele.Where(g => _audio.SetzeStumm(g.Id, false)).ToList();
-            foreach (var g in an) Merker.Setze(g.Id, false);
             Log($"Freigabe: {e.Beschreibung} -> " + (an.Count > 0 ? "Ton an: " + string.Join(", ", an.Select(g => g.Name)) : "Stummschaltung ließ sich nicht aufheben"));
         }
 
@@ -395,6 +409,10 @@ namespace AutoMute.Kern
                             {
                                 if (a.Typ == AktionTyp.Stumm)
                                 {
+                                    // Freigegebene vor dem Schalten merken: Der Realtek-Dienst kann sie schon stummgeschaltet haben,
+                                    // und die Rücknahme muss wissen, dass die Stummschaltung jetzt gewollt ist.
+                                    string name = _audio.Name(id);
+                                    if (k.IstFreigegeben(name) && _audio.FlussVon(id) == Fluss.Wiedergabe && !SollStumm(name)) Merker.Setze(id, true);
                                     bool? vorher = _audio.IstStumm(id);
                                     if (!_audio.SetzeStumm(id, true)) continue;
                                     n++;

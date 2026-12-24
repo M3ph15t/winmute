@@ -56,27 +56,28 @@ deren Namen ergänzt (Seite **Geräte** zeigt alle Namen, mit Knopf zum Kopieren
 ### Kopfhörer freigeben (seit 2.1, überarbeitet in 2.2)
 
 Auf der Seite **Kopfhörer** wählt man externe Ausgabegeräte aus – etwa Bluetooth- oder Funk-Kopfhörer –,
-die ihren Ton behalten. Grundsatz: Ein ausgewähltes Gerät ist nach dem Verbinden nicht stumm – außer, man
-hat es selbst stummgeschaltet. Alle anderen Geräte, etwa die eingebauten Lautsprecher, schalten die Regeln
-weiter stumm.
+die ihren letzten Zustand behalten. Grundsatz: Ein ausgewähltes Gerät hat nach dem Verbinden Ton – außer, man
+hat es zuletzt selbst stummgeschaltet. Alle anderen Geräte, etwa die eingebauten Lautsprecher, schalten die
+Regeln weiter stumm.
 
-Dafür merkt sich AutoMute, welche Geräte **es selbst** stummgeschaltet hat (`automute-stumm.txt` im
-Datenordner). AutoMute schaltet mit einer eigenen Kennung, die Windows bei jeder Änderung mitmeldet; schaltet
-jemand anders um (Lautstärkemischer, Taste am Headset, Geräteseite), gilt das als Einstellung des Benutzers.
+Dafür speichert AutoMute je Kopfhörer die letzte Wahl des Benutzers (`kopfhoerer-status.json`) und welche Geräte
+**es selbst** stummgeschaltet hat (`automute-stumm.txt`). AutoMute schaltet mit einer eigenen Kennung, die Windows
+bei jeder Änderung mitmeldet; schaltet jemand anders um (Lautstärkemischer, Taste am Headset, Geräteseite), gilt
+das als Einstellung des Benutzers. Ausnahme ist der Realtek-Audiodienst (siehe unten).
 
 | Ereignis | Ausgewählte Geräte |
 |---|---|
-| werden verbunden | Ton bleibt, wie er ist; eine Stummschaltung durch AutoMute wird aufgehoben, eine eigene bleibt (nicht bei gesperrtem Rechner) |
-| kurz nach dem Verbinden schaltet das Gerät oder sein Treiber selbst stumm | wird innerhalb von 15 s zurückgenommen, höchstens 5-mal je Verbindung (Nachkontrolle, im Protokoll mit Kennung des Urhebers) |
+| werden verbunden | gespeicherter Zustand wird hergestellt, ohne eigene Wahl Ton an (nicht bei gesperrtem Rechner) |
+| der Realtek-Audiodienst schaltet um | wird zurückgenommen: 3-mal sofort, danach mit wachsendem Abstand |
 | werden getrennt | keine Änderung |
 | eine Regel schaltet „alle Geräte“, „alle Wiedergabegeräte“ oder das Standard-Wiedergabegerät stumm | bleiben an; das Protokoll nennt sie („freigegeben, bleibt an: …“) |
 | Sperren, Standby, Aufruf durch die Aufgabenplanung | werden ebenfalls stummgeschaltet |
 | Entsperren, Anmeldung | wieder Ton für das, was AutoMute stummgeschaltet hat, solange der Schalter „Nach dem Entsperren wieder Ton“ an ist (Standard) |
 | Regel mit „Gerät mit Namen“ oder „betroffenes Gerät“ | gilt auch für sie – ausdrücklich ist ausdrücklich |
 
-Die Nachkontrolle gibt es, weil manche Funk-Headsets beim Einschalten ihren eigenen Stumm-Zustand an
-Windows melden – in Tests 0 bis 0,4 s nach dem Verbinden. Grenze: Wer selbst in den ersten 15 Sekunden
-stummschaltet, dem nimmt AutoMute das zurück.
+Der Realtek-Audiodienst (`RtkAudUService64.exe`) überträgt die Stummschaltung der eingebauten Lautsprecher auf
+andere Wiedergabegeräte – typischerweise 0 bis 0,4 s nach dem Verbinden. AutoMute erkennt ihn an seiner Kennung
+und wertet ihn nie als Benutzer. Zusätzlich prüft es 2,5, 6 und 12 s nach dem Verbinden nach.
 
 Die Seite zeigt Bluetooth- und USB-Geräte, Kopfhörer und Headsets (Bauform laut Treiber), verbundene und
 bereits ausgewählte Geräte; der Schalter „Alle Wiedergabegeräte zeigen“ blendet den Rest ein. Ein Schalter
@@ -84,9 +85,10 @@ wirkt sofort: Beim Auswählen hebt er nur eine Stummschaltung durch AutoMute auf
 verbundenes Gerät stummgeschaltet.
 
 Windows führt manche Geräte mehrfach – Bluetooth-Kopfhörer z. B. zusätzlich als „… Hands-Free“
-(Telefonie-Profil) oder mit „2- …“ für Bluetooth LE Audio, Funk-Headsets mit getrennten Kanälen für Spiel
+(Telefonie-Profil), Funk-Headsets mit getrennten Kanälen für Spiel
 und Chat. Freigegeben wird nur, was angehakt ist; in der Regel also den Stereo-Eintrag wählen, nicht
-„Hands-Free“. Gespeichert wird der Gerätename in `regeln.json` (`Freigaben`, `FreigabeNachEntsperren`).
+„Hands-Free“. Die Nummer, die Windows beim Neukoppeln vergibt („2- …“, „3- …“), spielt keine Rolle.
+Gespeichert wird der Gerätename in `regeln.json` (`Freigaben`, `FreigabeNachEntsperren`).
 
 AutoMute hebt eine Stummschaltung nur auf, wenn eine Regel das ausdrücklich sagt – mit den
 Standardregeln also nie.
@@ -113,7 +115,8 @@ AutoMute läuft als ein Programm in zwei Rollen:
    pro Ereignis oft zwei oder drei Einträge im Protokoll – gewollt.
 
 Daten in `%LOCALAPPDATA%\AutoMute\`: `regeln.json` (der Dienst lädt Änderungen sofort, eine defekte
-Datei lässt die bisherigen Regeln aktiv), `automute.log` (ab 200 KB → `automute.log.alt`) und
+Datei lässt die bisherigen Regeln aktiv), `automute.log` (ab 200 KB → `automute.log.alt`),
+`kopfhoerer-status.json` (letzte Wahl je Kopfhörer: `true` = stumm) und
 `automute-stumm.txt` (Geräte, die AutoMute selbst stummgeschaltet hat; eine Geräte-ID pro Zeile).
 
 Speicherbedarf: Hintergrunddienst etwa 50 MB, Einstellungsfenster etwa 190 MB, solange es offen ist.
