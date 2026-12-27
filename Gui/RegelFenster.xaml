@@ -4,7 +4,7 @@
                  xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
                  xmlns:k="clr-namespace:AutoMute.Kern"
                  xmlns:local="clr-namespace:AutoMute.Gui"
-                 Title="Regel bearbeiten"
+                 Title="{local:T 'Regel bearbeiten'}"
                  Icon="pack://application:,,,/AutoMute.ico"
                  Width="900" Height="800" MinWidth="680" MinHeight="480"
                  WindowStartupLocation="CenterOwner"
@@ -19,7 +19,7 @@
             <Setter Property="BorderThickness" Value="0" />
             <Setter Property="Padding" Value="7" />
             <Setter Property="VerticalAlignment" Value="Center" />
-            <Setter Property="ToolTip" Value="Entfernen" />
+            <Setter Property="ToolTip" Value="{local:T 'Entfernen'}" />
         </Style>
     </ui:FluentWindow.Resources>
 
@@ -30,7 +30,7 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <ui:TitleBar x:Name="Titelleiste" Grid.Row="0" Title="Regel bearbeiten" ShowMinimize="False" ShowMaximize="False" />
+        <ui:TitleBar x:Name="Titelleiste" Grid.Row="0" Title="{local:T 'Regel bearbeiten'}" ShowMinimize="False" ShowMaximize="False" />
 
         <ScrollViewer x:Name="Scroller" Grid.Row="1" VerticalScrollBarVisibility="Auto">
             <StackPanel Margin="28,4,28,24">
@@ -41,14 +41,14 @@
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
-                    <ui:TextBox x:Name="NameFeld" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="Name der Regel"
+                    <ui:TextBox x:Name="NameFeld" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="{local:T 'Name der Regel'}"
                                 FontSize="16" Margin="0,0,16,0" />
-                    <ui:ToggleSwitch Grid.Column="1" IsChecked="{Binding Aktiv}" OnContent="Aktiv" OffContent="Aus" VerticalAlignment="Center" />
+                    <ui:ToggleSwitch Grid.Column="1" IsChecked="{Binding Aktiv}" OnContent="{local:T 'Aktiv'}" OffContent="{local:T 'Aus'}" VerticalAlignment="Center" />
                 </Grid>
 
                 <!-- WENN -->
-                <TextBlock Style="{StaticResource Abschnitt}" Text="Wenn …" />
-                <TextBlock Style="{StaticResource Untertitel}" Margin="0,-4,0,8" Text="… einer dieser Auslöser eintritt. Gerätenamen: ein Teil des Namens genügt, mehrere mit | trennen, leer = jedes Gerät." />
+                <TextBlock Style="{StaticResource Abschnitt}" Text="{local:T 'Wenn …'}" />
+                <TextBlock Style="{StaticResource Untertitel}" Margin="0,-4,0,8" Text="{local:T '… einer dieser Auslöser eintritt. Gerätenamen: ein Teil des Namens genügt, mehrere mit | trennen, leer = jedes Gerät.'}" />
                 <ItemsControl ItemsSource="{Binding Ausloeser}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
@@ -59,10 +59,10 @@
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
                                     <WrapPanel>
-                                        <ComboBox Width="250" Margin="0,4,8,4" VerticalAlignment="Center"
+                                        <ComboBox Width="290" Margin="0,4,8,4" VerticalAlignment="Center"
                                                   ItemsSource="{x:Static k:Texte.Ausloeser}" DisplayMemberPath="Text" SelectedValuePath="Wert"
                                                   SelectedValue="{Binding Typ}" />
-                                        <ComboBox Width="210" Margin="0,4,8,4" VerticalAlignment="Center"
+                                        <ComboBox Width="230" Margin="0,4,8,4" VerticalAlignment="Center"
                                                   Visibility="{Binding ZeigeRichtung, Converter={StaticResource Sichtbar}}"
                                                   ItemsSource="{x:Static k:Texte.Richtungen}" DisplayMemberPath="Text" SelectedValuePath="Wert"
                                                   SelectedValue="{Binding Richtung}" />
@@ -70,11 +70,11 @@
                                                   Visibility="{Binding ZeigeGeraet, Converter={StaticResource Sichtbar}}"
                                                   ItemsSource="{x:Static local:GuiZustand.GeraeteNamen}"
                                                   Text="{Binding Geraet, UpdateSourceTrigger=PropertyChanged}"
-                                                  ToolTip="Gerätename oder Teil davon, leer = jedes Gerät" />
+                                                  ToolTip="{local:T 'Gerätename oder Teil davon, leer = jedes Gerät'}" />
                                         <ui:TextBox Width="220" Margin="0,4,8,4" VerticalAlignment="Center"
                                                     Visibility="{Binding ZeigeText, Converter={StaticResource Sichtbar}}"
                                                     Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}"
-                                                    PlaceholderText="Aufruftext, leer = jeder" />
+                                                    PlaceholderText="{local:T 'Aufruftext, leer = jeder'}" />
                                     </WrapPanel>
                                     <ui:Button Grid.Column="1" Style="{StaticResource Loeschknopf}" Icon="{ui:SymbolIcon Dismiss24}" Click="AusloeserWeg_Click" />
                                 </Grid>
@@ -82,11 +82,11 @@
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
-                <ui:Button Content="Auslöser hinzufügen" Icon="{ui:SymbolIcon Add24}" Margin="0,4,0,0" Click="AusloeserNeu_Click" />
+                <ui:Button Content="{local:T 'Auslöser hinzufügen'}" MinWidth="124" Icon="{ui:SymbolIcon Add24}" Margin="0,4,0,0" Click="AusloeserNeu_Click" />
 
                 <!-- UND -->
-                <TextBlock Style="{StaticResource Abschnitt}" Text="Und …" />
-                <TextBlock Style="{StaticResource Untertitel}" Margin="0,-4,0,8" Text="… alle diese Bedingungen erfüllt sind (optional). Programme ohne .exe, mehrere mit | trennen." />
+                <TextBlock Style="{StaticResource Abschnitt}" Text="{local:T 'Und …'}" />
+                <TextBlock Style="{StaticResource Untertitel}" Margin="0,-4,0,8" Text="{local:T '… alle diese Bedingungen erfüllt sind (optional). Programme ohne .exe, mehrere mit | trennen.'}" />
                 <ItemsControl ItemsSource="{Binding Bedingungen}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
@@ -97,10 +97,10 @@
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
                                     <WrapPanel>
-                                        <ComboBox Width="250" Margin="0,4,8,4" VerticalAlignment="Center"
+                                        <ComboBox Width="290" Margin="0,4,8,4" VerticalAlignment="Center"
                                                   ItemsSource="{x:Static k:Texte.Bedingungen}" DisplayMemberPath="Text" SelectedValuePath="Wert"
                                                   SelectedValue="{Binding Typ}" />
-                                        <ComboBox Width="210" Margin="0,4,8,4" VerticalAlignment="Center"
+                                        <ComboBox Width="230" Margin="0,4,8,4" VerticalAlignment="Center"
                                                   Visibility="{Binding ZeigeRichtung, Converter={StaticResource Sichtbar}}"
                                                   ItemsSource="{x:Static k:Texte.Richtungen}" DisplayMemberPath="Text" SelectedValuePath="Wert"
                                                   SelectedValue="{Binding Richtung}" />
@@ -108,17 +108,17 @@
                                                   Visibility="{Binding ZeigeGeraet, Converter={StaticResource Sichtbar}}"
                                                   ItemsSource="{x:Static local:GuiZustand.GeraeteNamen}"
                                                   Text="{Binding Geraet, UpdateSourceTrigger=PropertyChanged}"
-                                                  ToolTip="Gerätename oder Teil davon" />
+                                                  ToolTip="{local:T 'Gerätename oder Teil davon'}" />
                                         <StackPanel Orientation="Horizontal" Visibility="{Binding ZeigeZeit, Converter={StaticResource Sichtbar}}">
                                             <ui:TextBox Width="90" Margin="0,4,8,4" VerticalAlignment="Center" Text="{Binding Von, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="22:00" />
-                                            <TextBlock Text="bis" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                            <TextBlock Text="{local:T 'bis'}" VerticalAlignment="Center" Margin="0,0,8,0" />
                                             <ui:TextBox Width="90" Margin="0,4,8,4" VerticalAlignment="Center" Text="{Binding Bis, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="07:00" />
-                                            <TextBlock Text="Uhr" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                            <TextBlock Text="{local:T 'Uhr'}" VerticalAlignment="Center" Margin="0,0,8,0" />
                                         </StackPanel>
                                         <ui:TextBox Width="260" Margin="0,4,8,4" VerticalAlignment="Center"
                                                     Visibility="{Binding ZeigeProgramm, Converter={StaticResource Sichtbar}}"
                                                     Text="{Binding Programm, UpdateSourceTrigger=PropertyChanged}"
-                                                    PlaceholderText="z. B. ms-teams|Zoom" />
+                                                    PlaceholderText="{local:T 'z. B. ms-teams|Zoom'}" />
                                     </WrapPanel>
                                     <ui:Button Grid.Column="1" Style="{StaticResource Loeschknopf}" Icon="{ui:SymbolIcon Dismiss24}" Click="BedingungWeg_Click" />
                                 </Grid>
@@ -126,11 +126,11 @@
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
-                <ui:Button Content="Bedingung hinzufügen" Icon="{ui:SymbolIcon Add24}" Margin="0,4,0,0" Click="BedingungNeu_Click" />
+                <ui:Button Content="{local:T 'Bedingung hinzufügen'}" Icon="{ui:SymbolIcon Add24}" Margin="0,4,0,0" Click="BedingungNeu_Click" />
 
                 <!-- DANN -->
-                <TextBlock Style="{StaticResource Abschnitt}" Text="Dann …" />
-                <TextBlock Style="{StaticResource Untertitel}" Margin="0,-4,0,8" Text="… laufen diese Aktionen der Reihe nach." />
+                <TextBlock Style="{StaticResource Abschnitt}" Text="{local:T 'Dann …'}" />
+                <TextBlock Style="{StaticResource Untertitel}" Margin="0,-4,0,8" Text="{local:T '… laufen diese Aktionen der Reihe nach.'}" />
                 <ItemsControl ItemsSource="{Binding Aktionen}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
@@ -152,7 +152,7 @@
                                                   Visibility="{Binding ZeigeGeraet, Converter={StaticResource Sichtbar}}"
                                                   ItemsSource="{x:Static local:GuiZustand.GeraeteNamen}"
                                                   Text="{Binding Geraet, UpdateSourceTrigger=PropertyChanged}"
-                                                  ToolTip="Gerätename oder Teil davon" />
+                                                  ToolTip="{local:T 'Gerätename oder Teil davon'}" />
                                         <StackPanel Orientation="Horizontal" Visibility="{Binding ZeigeWert, Converter={StaticResource Sichtbar}}">
                                             <ui:NumberBox Width="150" Margin="0,4,8,4" VerticalAlignment="Center" Minimum="0" Maximum="60000"
                                                           SmallChange="5" LargeChange="10" MaxDecimalPlaces="0"
@@ -166,10 +166,10 @@
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
-                <ui:Button Content="Aktion hinzufügen" Icon="{ui:SymbolIcon Add24}" Margin="0,4,0,0" Click="AktionNeu_Click" />
+                <ui:Button Content="{local:T 'Aktion hinzufügen'}" Icon="{ui:SymbolIcon Add24}" Margin="0,4,0,0" Click="AktionNeu_Click" />
 
                 <!-- ERWEITERT -->
-                <TextBlock Style="{StaticResource Abschnitt}" Text="Verzögerung" />
+                <TextBlock Style="{StaticResource Abschnitt}" Text="{local:T 'Verzögerung'}" />
                 <Border Style="{StaticResource Karte}">
                     <Grid>
                         <Grid.ColumnDefinitions>
@@ -177,9 +177,9 @@
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
-                            <TextBlock Text="Vor dem Ausführen warten" FontWeight="SemiBold" />
+                            <TextBlock Text="{local:T 'Vor dem Ausführen warten'}" FontWeight="SemiBold" />
                             <TextBlock Style="{StaticResource Untertitel}" FontSize="12"
-                                       Text="Nach der Wartezeit werden die Bedingungen noch einmal geprüft – nützlich, wenn Windows nach dem Trennen eines Geräts erst kurz später umschaltet." />
+                                       Text="{local:T 'Nach der Wartezeit werden die Bedingungen noch einmal geprüft – nützlich, wenn Windows nach dem Trennen eines Geräts erst kurz später umschaltet.'}" />
                         </StackPanel>
                         <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                             <ui:NumberBox Width="150" Minimum="0" Maximum="60000" SmallChange="250" LargeChange="1000" MaxDecimalPlaces="0"
@@ -190,7 +190,7 @@
                 </Border>
 
                 <!-- VORSCHAU -->
-                <TextBlock Style="{StaticResource Abschnitt}" Text="Zusammenfassung" />
+                <TextBlock Style="{StaticResource Abschnitt}" Text="{local:T 'Zusammenfassung'}" />
                 <Border Style="{StaticResource Karte}">
                     <TextBlock x:Name="Vorschau" Text="{Binding Zusammenfassung}" TextWrapping="Wrap" />
                 </Border>
@@ -201,8 +201,8 @@
                 Background="{DynamicResource SolidBackgroundFillColorBaseBrush}"
                 BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}">
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                <ui:Button Content="Speichern" Appearance="Primary" MinWidth="120" Margin="0,0,8,0" IsDefault="True" Click="Speichern_Click" />
-                <ui:Button Content="Abbrechen" MinWidth="120" IsCancel="True" Click="Abbrechen_Click" />
+                <ui:Button Content="{local:T 'Speichern'}" Appearance="Primary" MinWidth="120" Margin="0,0,8,0" IsDefault="True" Click="Speichern_Click" />
+                <ui:Button Content="{local:T 'Abbrechen'}" MinWidth="120" IsCancel="True" Click="Abbrechen_Click" />
             </StackPanel>
         </Border>
     </Grid>

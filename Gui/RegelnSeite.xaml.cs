@@ -6,6 +6,7 @@ using System.Windows.Input;
 using System.Windows.Threading;
 using AutoMute.Kern;
 using Wpf.Ui.Controls;
+using static AutoMute.Kern.Sprachen;
 
 namespace AutoMute.Gui
 {
@@ -31,20 +32,20 @@ namespace AutoMute.Gui
             LeerHinweis.Visibility = K.Regeln.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
             if (GuiZustand.Ladefehler != null)
             {
-                FehlerHinweis.Title = "regeln.json war nicht lesbar";
-                FehlerHinweis.Message = GuiZustand.Ladefehler + " – Angezeigt werden die Standardregeln; die defekte Datei liegt als regeln.json.defekt daneben. Beim nächsten Speichern wird sie ersetzt.";
+                FehlerHinweis.Title = T("regeln.json war nicht lesbar");
+                FehlerHinweis.Message = T("{0} – Angezeigt werden die Standardregeln; die defekte Datei liegt als regeln.json.defekt daneben. Beim nächsten Speichern wird sie ersetzt.", GuiZustand.Ladefehler);
                 FehlerHinweis.IsOpen = true;
             }
         }
 
         void DienstStatus()
         {
-            bool laeuft = Waechter.Laeuft();
+            bool laeuft = GuiZustand.DienstLaeuft();
             DienstHinweis.Severity = laeuft ? InfoBarSeverity.Success : InfoBarSeverity.Warning;
-            DienstHinweis.Title = laeuft ? "Hintergrunddienst läuft" : "Hintergrunddienst läuft nicht";
+            DienstHinweis.Title = laeuft ? T("Hintergrunddienst läuft") : T("Hintergrunddienst läuft nicht");
             DienstHinweis.Message = laeuft
-                ? "Sperren, Standby und Gerätewechsel werden überwacht."
-                : "Ohne Dienst greifen nur Regeln mit dem Auslöser „Aufruf von außen“ (Aufgabenplanung).";
+                ? T("Sperren, Standby und Gerätewechsel werden überwacht.")
+                : T("Ohne Dienst greifen nur Regeln mit dem Auslöser „Aufruf von außen“ (Aufgabenplanung).");
             DienstHinweis.IsOpen = true;
             DienstStartenKnopf.Visibility = laeuft ? Visibility.Collapsed : Visibility.Visible;
         }
@@ -54,7 +55,7 @@ namespace AutoMute.Gui
             try { GuiZustand.Speichern(); FehlerHinweis.IsOpen = false; return true; }
             catch (Exception ex)
             {
-                FehlerHinweis.Title = "Speichern fehlgeschlagen";
+                FehlerHinweis.Title = T("Speichern fehlgeschlagen");
                 FehlerHinweis.Message = ex.Message;
                 FehlerHinweis.IsOpen = true;
                 return false;
@@ -77,7 +78,7 @@ namespace AutoMute.Gui
 
         void Neu_Click(object sender, RoutedEventArgs e)
         {
-            var r = new Regel { Name = "Neue Regel" };
+            var r = new Regel { Name = T("Neue Regel") };
             r.Ausloeser.Add(new Ausloeser { Typ = AusloeserTyp.StandardGeaendert });
             r.Aktionen.Add(new Aktion { Typ = AktionTyp.Stumm, Ziel = Ziel.Alle });
             var f = new RegelFenster(r, neu: true) { Owner = Window.GetWindow(this) };
@@ -101,7 +102,7 @@ namespace AutoMute.Gui
         void Duplizieren_Click(object sender, RoutedEventArgs e)
         {
             var r = RegelVon(sender); if (r == null) return;
-            var k = r.Kopie(); k.Name = r.Name + " (Kopie)";
+            var k = r.Kopie(); k.Name = r.Name + T(" (Kopie)");
             K.Regeln.Insert(K.Regeln.IndexOf(r) + 1, k);
             Speichern(); Neuzeichnen();
         }
@@ -121,16 +122,16 @@ namespace AutoMute.Gui
         async void Loeschen_Click(object sender, RoutedEventArgs e)
         {
             var r = RegelVon(sender); if (r == null) return;
-            if (!await GuiZustand.Bestaetigen("Regel löschen?", $"„{r.Name}“ wird endgültig gelöscht.", "Löschen")) return;
+            if (!await GuiZustand.Bestaetigen(T("Regel löschen?"), T("„{0}“ wird endgültig gelöscht.", r.Name), T("Löschen"))) return;
             K.Regeln.Remove(r);
             Speichern(); Neuzeichnen();
         }
 
         async void Standard_Click(object sender, RoutedEventArgs e)
         {
-            if (!await GuiZustand.Bestaetigen("Standardregeln wiederherstellen?",
-                "Alle Regeln werden durch die zwei Standardregeln ersetzt („Sperren und Standby“ und „Audiogerät wechselt“, beide: alles stummschalten).",
-                "Ersetzen")) return;
+            if (!await GuiZustand.Bestaetigen(T("Standardregeln wiederherstellen?"),
+                T("Alle Regeln werden durch die zwei Standardregeln ersetzt („Sperren und Standby“ und „Audiogerät wechselt“, beide: alles stummschalten)."),
+                T("Ersetzen"))) return;
             K.Regeln.Clear();
             K.Regeln.AddRange(Konfiguration.Standard().Regeln);
             Speichern(); Neuzeichnen();
@@ -141,22 +142,22 @@ namespace AutoMute.Gui
             var r = RegelVon(sender); if (r == null) return;
             try
             {
-                var werk = new Regelwerk(new Audio(), new EchterSystemZustand());
-                var ereignis = new Ereignis { Typ = AusloeserTyp.Aufruf, Text = "Test aus der Oberfläche" };
+                var werk = new Regelwerk(GuiZustand.NeuesAudio(), new EchterSystemZustand());
+                var ereignis = new Ereignis { Typ = AusloeserTyp.Aufruf, Text = T("Test aus der Oberfläche") };
                 bool erfuellt = werk.BedingungenErfuellt(r, ereignis, out string grund);
                 string bericht = werk.FuehreAus(r, ereignis);
-                Protokoll.Schreibe($"{r.Name}: Test aus der Oberfläche -> {bericht}");
+                Protokoll.Schreibe($"{r.Name}: {ereignis.Text} -> {bericht}");
                 ErgebnisHinweis.Severity = InfoBarSeverity.Informational;
-                ErgebnisHinweis.Title = $"„{r.Name}“ ausgeführt";
+                ErgebnisHinweis.Title = T("„{0}“ ausgeführt", r.Name);
                 ErgebnisHinweis.Message = bericht + (r.Bedingungen.Count == 0 ? "" : erfuellt
-                    ? " · Die Bedingungen wären gerade erfüllt."
-                    : $" · Hinweis: Im Ernstfall würde die Regel gerade nicht greifen ({grund}).");
+                    ? T(" · Die Bedingungen wären gerade erfüllt.")
+                    : T(" · Hinweis: Im Ernstfall würde die Regel gerade nicht greifen ({0}).", grund));
                 ErgebnisHinweis.IsOpen = true;
             }
             catch (Exception ex)
             {
                 ErgebnisHinweis.Severity = InfoBarSeverity.Error;
-                ErgebnisHinweis.Title = "Ausführen fehlgeschlagen";
+                ErgebnisHinweis.Title = T("Ausführen fehlgeschlagen");
                 ErgebnisHinweis.Message = ex.Message;
                 ErgebnisHinweis.IsOpen = true;
             }

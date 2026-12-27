@@ -7,6 +7,7 @@ using System.Linq;
 using System.Threading;
 using System.Windows.Threading;
 using Microsoft.Win32;
+using static AutoMute.Kern.Sprachen;
 
 namespace AutoMute.Kern
 {
@@ -37,6 +38,7 @@ namespace AutoMute.Kern
             var sys = new EchterSystemZustand { GesperrtBekannt = null };
             var werk = new Regelwerk(audio, sys);
             werk.Konfiguration = LadeSicher(null);
+            Einstellen(werk.Konfiguration.Sprache);
 
             var namen = new ConcurrentDictionary<string, string>();
             var zustand = new Dictionary<string, int>();
@@ -47,7 +49,7 @@ namespace AutoMute.Kern
                 standard[Fluss.Wiedergabe] = audio.StandardId(Fluss.Wiedergabe);
                 standard[Fluss.Aufnahme] = audio.StandardId(Fluss.Aufnahme);
             }
-            catch (Exception ex) { Protokoll.Schreibe("Geräteliste beim Start nicht lesbar: " + ex.Message); }
+            catch (Exception ex) { Protokoll.Schreibe(T("Geräteliste beim Start nicht lesbar: ") + ex.Message); }
 
             string Name(string id)
             {
@@ -63,7 +65,7 @@ namespace AutoMute.Kern
             var arbeiter = new Thread(() =>
             {
                 foreach (var job in schlange.GetConsumingEnumerable())
-                    try { job(); } catch (Exception ex) { Protokoll.Schreibe("Fehler: " + ex.Message); }
+                    try { job(); } catch (Exception ex) { Protokoll.Schreibe(T("Fehler: ") + ex.Message); }
             }) { IsBackground = true, Name = "AutoMute-Arbeiter" };
             arbeiter.SetApartmentState(ApartmentState.MTA);
             arbeiter.Start();
@@ -71,7 +73,7 @@ namespace AutoMute.Kern
             void Verarbeite(Ereignis e)
             {
                 try { werk.Verarbeite(e); }
-                catch (Exception ex) { Protokoll.Schreibe($"{e.Beschreibung} -> Fehler: {ex.Message}"); }
+                catch (Exception ex) { Protokoll.Schreibe(T("{0} -> Fehler: {1}", e.Beschreibung, ex.Message)); }
             }
 
             // Ändert jemand anders als AutoMute die Stummschaltung (Benutzer, Mischer, Taste), gilt sie als seine Einstellung.
@@ -93,12 +95,12 @@ namespace AutoMute.Kern
                         int n = 0;
                         foreach (var g in audio.Geraete(false).Where(g => g.Fluss == Fluss.Wiedergabe && k.IstFreigegeben(g.Name)))
                             if (werk.Merker.Setze(g.Id, true)) n++;
-                        Protokoll.Schreibe($"Umstieg: {n} Einträge freigegebener Geräte als „von AutoMute stummgeschaltet“ übernommen");
+                        Protokoll.Schreibe(Tn(n, "Umstieg: {0} Einträge freigegebener Geräte als „von AutoMute stummgeschaltet“ übernommen"));
                     }
-                    catch (Exception ex) { Protokoll.Schreibe("Umstieg fehlgeschlagen: " + ex.Message); }
+                    catch (Exception ex) { Protokoll.Schreibe(T("Umstieg fehlgeschlagen: ") + ex.Message); }
                 }
                 try { foreach (var g in audio.Geraete(true).Where(g => g.Fluss == Fluss.Wiedergabe)) stummBeob.Beobachte(g.Id); }
-                catch (Exception ex) { Protokoll.Schreibe("Stumm-Beobachtung nicht verfügbar: " + ex.Message); }
+                catch (Exception ex) { Protokoll.Schreibe(T("Stumm-Beobachtung nicht verfügbar: ") + ex.Message); }
             });
 
             void NachkontrolleSpaeter(string id, string name, int ms) =>
@@ -142,7 +144,7 @@ namespace AutoMute.Kern
                         foreach (int ms in new[] { 2500, 6000, 12000 }) NachkontrolleSpaeter(id, Name(id), ms);
                 });
             }
-            catch (Exception ex) { Protokoll.Schreibe("Audio-Benachrichtigungen nicht verfügbar: " + ex.Message); }
+            catch (Exception ex) { Protokoll.Schreibe(T("Audio-Benachrichtigungen nicht verfügbar: ") + ex.Message); }
 
             // Sperren/Standby direkt im Ereignis verarbeiten, damit die Stummschaltung vor dem Schlafen fertig ist.
             bool? letzterAkku = sys.AmAkku;
@@ -176,7 +178,8 @@ namespace AutoMute.Kern
                 if (!ReferenceEquals(k, werk.Konfiguration))
                 {
                     werk.Konfiguration = k;
-                    Protokoll.Schreibe($"Regeln neu geladen – {k.Regeln.Count(r => r.Aktiv)} von {k.Regeln.Count} aktiv");
+                    Einstellen(k.Sprache);
+                    Protokoll.Schreibe(T("Regeln neu geladen – {0} von {1} aktiv", k.Regeln.Count(r => r.Aktiv), k.Regeln.Count));
                 }
             }, null, Timeout.Infinite, Timeout.Infinite);
             Directory.CreateDirectory(Pfade.Ordner);
@@ -189,7 +192,7 @@ namespace AutoMute.Kern
             fsw.EnableRaisingEvents = true;
 
             var k0 = werk.Konfiguration;
-            Protokoll.Schreibe($"Watcher gestartet – {k0.Regeln.Count(r => r.Aktiv)} von {k0.Regeln.Count} Regeln aktiv");
+            Protokoll.Schreibe(T("Watcher gestartet – {0} von {1} Regeln aktiv", k0.Regeln.Count(r => r.Aktiv), k0.Regeln.Count));
             schlange.Add(() => Verarbeite(new Ereignis { Typ = AusloeserTyp.WaechterStart }));
 
             var dispatcher = Dispatcher.CurrentDispatcher;
@@ -204,7 +207,7 @@ namespace AutoMute.Kern
             schlange.CompleteAdding();
             arbeiter.Join(3000);
             neuLaden.Dispose();
-            Protokoll.Schreibe("Watcher beendet");
+            Protokoll.Schreibe(T("Watcher beendet"));
             return 0;
         }
 
@@ -217,7 +220,7 @@ namespace AutoMute.Kern
                 catch (IOException) { Thread.Sleep(150); }
                 catch (Exception ex)
                 {
-                    Protokoll.Schreibe("regeln.json fehlerhaft, " + (bisher != null ? "bisherige Regeln bleiben aktiv" : "Standardregeln aktiv") + ": " + ex.Message);
+                    Protokoll.Schreibe(T(bisher != null ? "regeln.json fehlerhaft, bisherige Regeln bleiben aktiv: {0}" : "regeln.json fehlerhaft, Standardregeln aktiv: {0}", ex.Message));
                     return bisher ?? Konfiguration.Standard();
                 }
             }

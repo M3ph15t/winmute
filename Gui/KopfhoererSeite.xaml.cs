@@ -6,6 +6,7 @@ using System.Windows.Controls;
 using System.Windows.Threading;
 using AutoMute.Kern;
 using Wpf.Ui.Controls;
+using static AutoMute.Kern.Sprachen;
 
 namespace AutoMute.Gui
 {
@@ -26,12 +27,12 @@ namespace AutoMute.Gui
         {
             get
             {
-                var t = new List<string> { !Bekannt ? "Windows kennt das Gerät nicht mehr" : Aktiv ? "Verbunden" : "Nicht verbunden" };
+                var t = new List<string> { !Bekannt ? T("Windows kennt das Gerät nicht mehr") : Aktiv ? T("Verbunden") : T("Nicht verbunden") };
                 if (Anschluss != null) t.Add(Anschluss);
-                if (Bauform == 3) t.Add("Kopfhörer");
-                else if (Bauform == 5) t.Add("Headset");
-                if (Aktiv && Stumm == true) t.Add("stumm");
-                if (Aktiv && Stumm == false) t.Add("Ton an");
+                if (Bauform == 3) t.Add(T("Kopfhörer"));
+                else if (Bauform == 5) t.Add(T("Headset"));
+                if (Aktiv && Stumm == true) t.Add(T("stumm"));
+                if (Aktiv && Stumm == false) t.Add(T("Ton an"));
                 return string.Join(" · ", t);
             }
         }
@@ -52,6 +53,7 @@ namespace AutoMute.Gui
             {
                 NachEntsperren.IsChecked = K.FreigabeNachEntsperren;
                 Laden();
+                if (Beispiel.An) return;
                 try
                 {
                     _beobachter ??= new Audio.Beobachter();
@@ -75,7 +77,7 @@ namespace AutoMute.Gui
         {
             try
             {
-                var geraete = new Audio().Geraete(false).Where(g => g.Fluss == Fluss.Wiedergabe && !string.IsNullOrWhiteSpace(g.Name)).ToList();
+                var geraete = GuiZustand.NeuesAudio().Geraete(false).Where(g => g.Fluss == Fluss.Wiedergabe && !string.IsNullOrWhiteSpace(g.Name)).ToList();
                 var liste = geraete.GroupBy(g => Geraetename.OhneNummer(g.Name), StringComparer.OrdinalIgnoreCase).Select(gr =>
                 {
                     var aktive = gr.Where(g => g.Aktiv).ToList();
@@ -98,10 +100,10 @@ namespace AutoMute.Gui
                     liste = liste.Where(a => a.Frei || a.Aktiv || a.Bauform is 3 or 5 || a.Anschluss != null).ToList();
                 Liste.ItemsSource = liste.OrderByDescending(a => a.Frei).ThenByDescending(a => a.Aktiv).ThenBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
                 Leer.Visibility = liste.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-                if (!Waechter.Laeuft())
-                    Zeige(InfoBarSeverity.Warning, "Hintergrunddienst läuft nicht", "Ohne ihn wirkt die Auswahl nicht. Starten unter „Dienst und Info“.");
+                if (!GuiZustand.DienstLaeuft())
+                    Zeige(InfoBarSeverity.Warning, T("Hintergrunddienst läuft nicht"), T("Ohne ihn wirkt die Auswahl nicht. Starten unter „Dienst und Info“."));
             }
-            catch (Exception ex) { Zeige(InfoBarSeverity.Error, "Geräte nicht lesbar", ex.Message); }
+            catch (Exception ex) { Zeige(InfoBarSeverity.Error, T("Geräte nicht lesbar"), ex.Message); }
         }
 
         void Zeige(InfoBarSeverity s, string titel, string text)
@@ -112,7 +114,7 @@ namespace AutoMute.Gui
         bool Speichern()
         {
             try { GuiZustand.Speichern(); return true; }
-            catch (Exception ex) { Zeige(InfoBarSeverity.Error, "Speichern fehlgeschlagen", ex.Message); return false; }
+            catch (Exception ex) { Zeige(InfoBarSeverity.Error, T("Speichern fehlgeschlagen"), ex.Message); return false; }
         }
 
         void Frei_Click(object sender, RoutedEventArgs e)
@@ -127,16 +129,16 @@ namespace AutoMute.Gui
             // Abwählen: verbundenes Gerät stummschalten (wie alle nicht ausgewählten).
             if (a.AktiveIds.Count > 0)
             {
-                var audio = new Audio(); var merker = new DateiMerker();
+                var audio = GuiZustand.NeuesAudio(); var merker = new DateiMerker();
                 string text;
                 if (frei)
                 {
                     var vonAutoMute = a.AktiveIds.Where(id => audio.IstStumm(id) == true && merker.Enthaelt(id)).ToList();
                     foreach (var id in vonAutoMute) if (audio.SetzeStumm(id, false)) merker.Setze(id, false);
                     new DateiStatus().Setze(a.Name, vonAutoMute.Count == 0 && a.Stumm == true); // ab jetzt gilt, was gerade eingestellt ist
-                    text = vonAutoMute.Count > 0 ? "Ausgewählt – Ton ist jetzt an."
-                         : a.Stumm == true ? "Ausgewählt. Es ist von Hand stummgeschaltet und bleibt es, bis du es selbst einschaltest."
-                         : "Ausgewählt – hat Ton und behält ihn, solange es verbunden ist.";
+                    text = vonAutoMute.Count > 0 ? T("Ausgewählt – Ton ist jetzt an.")
+                         : a.Stumm == true ? T("Ausgewählt. Es ist von Hand stummgeschaltet und bleibt es, bis du es selbst einschaltest.")
+                         : T("Ausgewählt – hat Ton und behält ihn, solange es verbunden ist.");
                 }
                 else
                 {
@@ -145,11 +147,11 @@ namespace AutoMute.Gui
                         bool? vorher = audio.IstStumm(id);
                         if (audio.SetzeStumm(id, true) && vorher == false) merker.Setze(id, true);
                     }
-                    text = "Nicht mehr ausgewählt – jetzt stummgeschaltet.";
+                    text = T("Nicht mehr ausgewählt – jetzt stummgeschaltet.");
                 }
                 Zeige(InfoBarSeverity.Success, a.Name, text);
             }
-            else Zeige(InfoBarSeverity.Success, a.Name, frei ? "Ausgewählt – hat Ton, sobald es verbunden wird (außer du hattest es selbst stummgeschaltet)." : "Nicht mehr ausgewählt.");
+            else Zeige(InfoBarSeverity.Success, a.Name, frei ? T("Ausgewählt – hat Ton, sobald es verbunden wird (außer du hattest es selbst stummgeschaltet).") : T("Nicht mehr ausgewählt."));
             Laden();
         }
 

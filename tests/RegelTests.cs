@@ -38,7 +38,7 @@ sealed class FalscherZustand : ISystemZustand
     public DateTime Jetzt { get; set; } = new DateTime(2026, 12, 20, 12, 0, 0);
 }
 
-static class Program
+static partial class Program
 {
     static int ok, fehler;
     static void Pruefe(bool bed, string was)
@@ -59,6 +59,7 @@ static class Program
     static int Main()
     {
         Environment.SetEnvironmentVariable("AUTOMUTE_DATEN", Path.Combine(Path.GetTempPath(), "automute-test-" + Guid.NewGuid().ToString("N")));
+        Sprachen.Einstellen("de"); // die Prüfungen vergleichen deutsche Protokollzeilen
 
         Console.WriteLine("Standardregeln");
         {
@@ -344,6 +345,8 @@ static class Program
             Pruefe(wirft, "Defekte Datei wird als Fehler gemeldet (der Dienst behält dann die alten Regeln)");
             Directory.Delete(Pfade.Ordner, true);
         }
+
+        Uebersetzung();
 
         Console.WriteLine($"\n{ok} ok, {fehler} Fehler");
         return fehler == 0 ? 0 : 1;

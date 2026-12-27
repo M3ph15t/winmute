@@ -2,13 +2,14 @@
       xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
       xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
-      Title="Kopfhörer"
+      xmlns:local="clr-namespace:AutoMute.Gui"
+      Title="{local:T 'Kopfhörer'}"
       Foreground="{DynamicResource TextFillColorPrimaryBrush}">
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="36,20,36,36" MaxWidth="1100">
-            <TextBlock Text="Kopfhörer" Style="{StaticResource Seitentitel}" />
+            <TextBlock Text="{local:T 'Kopfhörer'}" Style="{StaticResource Seitentitel}" />
             <TextBlock Style="{StaticResource Untertitel}"
-                       Text="Ausgewählte Ausgabegeräte behalten ihren Ton: Regeln, die alle Geräte oder das Standardgerät stummschalten, lassen sie aus. Hat AutoMute eines doch stummgeschaltet (beim Sperren, im Standby), bekommt es beim nächsten Verbinden bzw. Entsperren wieder Ton. Hast du es selbst stummgeschaltet, bleibt es stumm. Alle anderen Geräte – etwa die eingebauten Lautsprecher – schalten die Regeln weiter stumm." />
+                       Text="{local:T 'Ausgewählte Ausgabegeräte behalten ihren Ton: Regeln, die alle Geräte oder das Standardgerät stummschalten, lassen sie aus. Hat AutoMute eines doch stummgeschaltet (beim Sperren, im Standby), bekommt es beim nächsten Verbinden bzw. Entsperren wieder Ton. Hast du es selbst stummgeschaltet, bleibt es stumm. Alle anderen Geräte – etwa die eingebauten Lautsprecher – schalten die Regeln weiter stumm.'}" />
 
             <Border Style="{StaticResource Karte}" Margin="0,16,0,0">
                 <Grid>
@@ -17,24 +18,24 @@
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <StackPanel VerticalAlignment="Center">
-                        <TextBlock Text="Nach dem Entsperren wieder Ton" FontWeight="SemiBold" />
+                        <TextBlock Text="{local:T 'Nach dem Entsperren wieder Ton'}" FontWeight="SemiBold" />
                         <TextBlock FontSize="12" Margin="0,2,0,0" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                                   Text="Was AutoMute beim Sperren stummgeschaltet hat, wird nach dem Entsperren und bei der Anmeldung wieder eingeschaltet. Aus: bleibt stumm, bis das Gerät neu verbunden wird." />
+                                   Text="{local:T 'Was AutoMute beim Sperren stummgeschaltet hat, wird nach dem Entsperren und bei der Anmeldung wieder eingeschaltet. Aus: bleibt stumm, bis das Gerät neu verbunden wird.'}" />
                     </StackPanel>
                     <ui:ToggleSwitch x:Name="NachEntsperren" Grid.Column="1" Margin="16,0,0,0" VerticalAlignment="Center" Click="NachEntsperren_Click" />
                 </Grid>
             </Border>
 
             <Grid Margin="0,16,0,0">
-                <ui:ToggleSwitch x:Name="AlleZeigen" Content="Alle Wiedergabegeräte zeigen" Click="Filter_Click" VerticalAlignment="Center"
-                                 ToolTip="Sonst nur Bluetooth- und USB-Geräte, Kopfhörer, Headsets, verbundene und bereits ausgewählte Geräte" />
-                <ui:Button HorizontalAlignment="Right" Content="Aktualisieren" Icon="{ui:SymbolIcon ArrowClockwise24}" Click="Aktualisieren_Click" />
+                <ui:ToggleSwitch x:Name="AlleZeigen" Content="{local:T 'Alle Wiedergabegeräte zeigen'}" Click="Filter_Click" VerticalAlignment="Center"
+                                 ToolTip="{local:T 'Sonst nur Bluetooth- und USB-Geräte, Kopfhörer, Headsets, verbundene und bereits ausgewählte Geräte'}" />
+                <ui:Button HorizontalAlignment="Right" Content="{local:T 'Aktualisieren'}" Icon="{ui:SymbolIcon ArrowClockwise24}" Click="Aktualisieren_Click" />
             </Grid>
             <ui:InfoBar x:Name="Hinweis" Margin="0,8,0,0" IsClosable="True" IsOpen="False" />
 
-            <TextBlock Style="{StaticResource Abschnitt}" Text="Ausgabegeräte" />
+            <TextBlock Style="{StaticResource Abschnitt}" Text="{local:T 'Ausgabegeräte'}" />
             <TextBlock x:Name="Leer" Visibility="Collapsed" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                       Text="Windows kennt keine Bluetooth-, USB- oder Kopfhörer-Geräte. Mit „Alle Wiedergabegeräte zeigen“ siehst du die übrigen." />
+                       Text="{local:T 'Windows kennt keine Bluetooth-, USB- oder Kopfhörer-Geräte. Mit „Alle Wiedergabegeräte zeigen“ siehst du die übrigen.'}" />
             <ItemsControl x:Name="Liste">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
@@ -50,7 +51,7 @@
                                     <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                                     <TextBlock Text="{Binding Untertitel}" FontSize="12" Margin="0,2,0,0" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                                 </StackPanel>
-                                <ui:ToggleSwitch Grid.Column="2" IsChecked="{Binding Frei, Mode=OneWay}" OnContent="Ton an, solange verbunden" OffContent="bleibt stumm"
+                                <ui:ToggleSwitch Grid.Column="2" IsChecked="{Binding Frei, Mode=OneWay}" OnContent="{local:T 'Ton an, solange verbunden'}" OffContent="{local:T 'bleibt stumm'}"
                                                  MinWidth="230" VerticalAlignment="Center" Click="Frei_Click" />
                             </Grid>
                         </Border>

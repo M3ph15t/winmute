@@ -1,4 +1,26 @@
-# Änderungen
+# Changelog / Änderungen
+
+## 2.4.0 – 27.12.2026
+
+**English**
+
+- **English user interface:** all windows, messages, the log, and the setup script are now available in English and
+  German. AutoMute follows the Windows display language; change it under *Service and info → Sprache / Language* or
+  with `--sprache auto|de|en` (also `--language`), `einrichten.ps1 -Sprache auto|de|en`.
+- Existing `regeln.json` files load unchanged; rule names stay as they are.
+- `AutoMute.exe --beispiel` shows the interface with made-up devices without switching anything.
+- README in English, German version in `README.de.md`.
+
+**Deutsch**
+
+- **Englische Oberfläche:** Alle Fenster, Meldungen, das Protokoll und das Einrichtungsskript gibt es auf Deutsch und
+  Englisch. AutoMute folgt der Anzeigesprache von Windows; umstellen unter „Dienst und Info → Sprache / Language“ oder
+  mit `--sprache auto|de|en` (auch `--language`), `einrichten.ps1 -Sprache auto|de|en`.
+- Vorhandene `regeln.json` laden unverändert, Namen von Regeln bleiben. Neu darin: `Sprache`.
+- `AutoMute.exe --beispiel` zeigt die Oberfläche mit erfundenen Geräten, ohne etwas zu schalten.
+- Regel-Editor: Auswahllisten etwas breiter, lange Einträge waren abgeschnitten.
+- Echttest `tests/kontext` lässt sich wieder bauen.
+- 75 Tests, neu mit Prüfung der Übersetzung.
 
 ## 2.3.0 – 24.12.2026
 

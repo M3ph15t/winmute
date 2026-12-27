@@ -2,7 +2,8 @@
       xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
       xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
-      Title="Geräte"
+      xmlns:local="clr-namespace:AutoMute.Gui"
+      Title="{local:T 'Geräte'}"
       Foreground="{DynamicResource TextFillColorPrimaryBrush}">
     <Page.Resources>
         <DataTemplate x:Key="GeraetVorlage">
@@ -20,8 +21,8 @@
                         <TextBlock Text="{Binding Untertitel}" FontSize="12" Margin="0,2,0,0" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                     </StackPanel>
                     <ui:Button Grid.Column="2" Appearance="Transparent" BorderThickness="0" Padding="7" Icon="{ui:SymbolIcon Copy24}"
-                               ToolTip="Namen kopieren (für Regeln)" Click="Kopieren_Click" VerticalAlignment="Center" Margin="0,0,8,0" />
-                    <ui:ToggleSwitch Grid.Column="3" IsChecked="{Binding Stumm, Mode=OneWay}" OnContent="Stumm" OffContent="Ton an" MinWidth="110"
+                               ToolTip="{local:T 'Namen kopieren (für Regeln)'}" Click="Kopieren_Click" VerticalAlignment="Center" Margin="0,0,8,0" />
+                    <ui:ToggleSwitch Grid.Column="3" IsChecked="{Binding Stumm, Mode=OneWay}" OnContent="{local:T 'Stumm'}" OffContent="{local:T 'Ton an'}" MinWidth="110"
                                      Visibility="{Binding Aktiv, Converter={StaticResource Sichtbar}}" Click="Stumm_Click" VerticalAlignment="Center" />
                 </Grid>
             </Border>
@@ -30,19 +31,19 @@
 
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="36,20,36,36" MaxWidth="1100">
-            <TextBlock Text="Geräte" Style="{StaticResource Seitentitel}" />
+            <TextBlock Text="{local:T 'Geräte'}" Style="{StaticResource Seitentitel}" />
             <TextBlock Style="{StaticResource Untertitel}"
-                       Text="Alle Audiogeräte, die Windows kennt. In Regeln genügt ein Teil des Namens – mit dem Kopier-Knopf übernimmst du ihn genau." />
+                       Text="{local:T 'Alle Audiogeräte, die Windows kennt. In Regeln genügt ein Teil des Namens – mit dem Kopier-Knopf übernimmst du ihn genau.'}" />
 
             <Grid Margin="0,16,0,0">
-                <ui:ToggleSwitch x:Name="AuchGetrennte" Content="Getrennte und deaktivierte Geräte zeigen" Click="Filter_Click" VerticalAlignment="Center" />
-                <ui:Button HorizontalAlignment="Right" Content="Aktualisieren" Icon="{ui:SymbolIcon ArrowClockwise24}" Click="Aktualisieren_Click" />
+                <ui:ToggleSwitch x:Name="AuchGetrennte" Content="{local:T 'Getrennte und deaktivierte Geräte zeigen'}" Click="Filter_Click" VerticalAlignment="Center" />
+                <ui:Button HorizontalAlignment="Right" Content="{local:T 'Aktualisieren'}" Icon="{ui:SymbolIcon ArrowClockwise24}" Click="Aktualisieren_Click" />
             </Grid>
             <ui:InfoBar x:Name="Hinweis" Margin="0,8,0,0" IsClosable="True" IsOpen="False" />
 
-            <TextBlock Style="{StaticResource Abschnitt}" Text="Wiedergabe" />
+            <TextBlock Style="{StaticResource Abschnitt}" Text="{local:T 'Wiedergabe'}" />
             <ItemsControl x:Name="Wiedergabe" ItemTemplate="{StaticResource GeraetVorlage}" />
-            <TextBlock Style="{StaticResource Abschnitt}" Text="Aufnahme" />
+            <TextBlock Style="{StaticResource Abschnitt}" Text="{local:T 'Aufnahme'}" />
             <ItemsControl x:Name="Aufnahme" ItemTemplate="{StaticResource GeraetVorlage}" />
         </StackPanel>
     </ScrollViewer>

@@ -1,11 +1,14 @@
 ﻿# Startet AutoMute mit Wegwerf-Datenordner, fotografiert die Fenster des Prozesses (PrintWindow) und beendet ihn wieder.
-#   pwsh -File fenster-foto.ps1 -Seite Regeln -Ziel D:\...\bild.png [-Daten <ordner>] [-Exe <pfad>]
+#   pwsh -File fenster-foto.ps1 -Seite Regeln -Ziel D:\...\bild.png [-Daten <ordner>] [-Exe <pfad>] [-Beispiel] [-Sprache de|en]
+# -Beispiel: erfundene Geräte und Regeln (AutoMute.exe --beispiel), so entstehen die Bilder in docs\.
 param(
     [string]$Seite = 'Regeln',
     [Parameter(Mandatory)][string]$Ziel,
     [string]$Daten = "$env:TEMP\automute-gui-test",
     [string]$Exe = "$PSScriptRoot\..\bin\Release\net8.0-windows\AutoMute.exe",
-    [int]$Warten = 3500
+    [int]$Warten = 3500,
+    [switch]$Beispiel,
+    [ValidateSet('auto', 'de', 'en')][string]$Sprache = 'auto'
 )
 Add-Type -AssemblyName System.Drawing
 Add-Type @'
@@ -25,9 +28,9 @@ public static class Foto {
   }
 }
 '@
-New-Item -ItemType Directory -Force $Daten | Out-Null
-$env:AUTOMUTE_DATEN = $Daten
-$p = Start-Process -FilePath (Resolve-Path $Exe) -ArgumentList '--einstellungen', $Seite -PassThru
+if ($Beispiel) { $env:AUTOMUTE_DATEN = $null; $modus = '--beispiel' }
+else { New-Item -ItemType Directory -Force $Daten | Out-Null; $env:AUTOMUTE_DATEN = $Daten; $modus = '--einstellungen' }
+$p = Start-Process -FilePath (Resolve-Path $Exe) -ArgumentList $modus, $Seite, '--sprache', $Sprache -PassThru
 Start-Sleep -Milliseconds $Warten
 $i = 0
 foreach ($h in [Foto]::Fenster($p.Id)) {

@@ -7,6 +7,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Threading;
 using AutoMute.Kern;
+using static AutoMute.Kern.Sprachen;
 
 namespace AutoMute.Gui
 {
@@ -29,7 +30,7 @@ namespace AutoMute.Gui
             try
             {
                 var f = new FileInfo(Pfade.Protokoll);
-                if (!f.Exists) { Text.Text = "(noch kein Protokoll)"; return; }
+                if (!f.Exists) { Text.Text = T("(noch kein Protokoll)"); return; }
                 if (!erzwingen && f.LastWriteTimeUtc == _stand && f.Length == _laenge) return;
                 _stand = f.LastWriteTimeUtc; _laenge = f.Length;
                 string inhalt;
@@ -40,7 +41,7 @@ namespace AutoMute.Gui
                 Text.Text = string.Join(Environment.NewLine, zeilen);
                 Text.ScrollToHome();
             }
-            catch (Exception ex) { Text.Text = "Protokoll nicht lesbar: " + ex.Message; }
+            catch (Exception ex) { Text.Text = T("Protokoll nicht lesbar: ") + ex.Message; }
         }
 
         void Aktualisieren_Click(object sender, RoutedEventArgs e) => Laden(true);

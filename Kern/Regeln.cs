@@ -10,6 +10,7 @@ using System.Runtime.CompilerServices;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using static AutoMute.Kern.Sprachen;
 
 namespace AutoMute.Kern
 {
@@ -35,65 +36,65 @@ namespace AutoMute.Kern
 
     public sealed record Auswahl(object Wert, string Text);
 
-    /// <summary>Anzeigetexte für die Oberfläche und die Zusammenfassung.</summary>
+    /// <summary>Anzeigetexte für die Oberfläche und die Zusammenfassung, jeweils in der gerade eingestellten Sprache.</summary>
     public static class Texte
     {
-        public static readonly Auswahl[] Ausloeser =
+        public static Auswahl[] Ausloeser => new Auswahl[]
         {
-            new(AusloeserTyp.Gesperrt, "Rechner wird gesperrt"),
-            new(AusloeserTyp.Entsperrt, "Rechner wird entsperrt"),
-            new(AusloeserTyp.Standby, "Standby oder Ruhezustand beginnt"),
-            new(AusloeserTyp.Aufgewacht, "Aufwachen aus Standby"),
-            new(AusloeserTyp.StandardGeaendert, "Standard-Audiogerät wechselt"),
-            new(AusloeserTyp.GeraetGetrennt, "Audiogerät wird getrennt"),
-            new(AusloeserTyp.GeraetVerbunden, "Audiogerät wird verbunden"),
-            new(AusloeserTyp.AufAkku, "Netzteil wird getrennt (Akku)"),
-            new(AusloeserTyp.AufNetz, "Netzteil wird angeschlossen"),
-            new(AusloeserTyp.WaechterStart, "Hintergrunddienst startet (Anmeldung)"),
-            new(AusloeserTyp.Aufruf, "Aufruf von außen (Aufgabenplanung)"),
+            new(AusloeserTyp.Gesperrt, T("Rechner wird gesperrt")),
+            new(AusloeserTyp.Entsperrt, T("Rechner wird entsperrt")),
+            new(AusloeserTyp.Standby, T("Standby oder Ruhezustand beginnt")),
+            new(AusloeserTyp.Aufgewacht, T("Aufwachen aus Standby")),
+            new(AusloeserTyp.StandardGeaendert, T("Standard-Audiogerät wechselt")),
+            new(AusloeserTyp.GeraetGetrennt, T("Audiogerät wird getrennt")),
+            new(AusloeserTyp.GeraetVerbunden, T("Audiogerät wird verbunden")),
+            new(AusloeserTyp.AufAkku, T("Netzteil wird getrennt (Akku)")),
+            new(AusloeserTyp.AufNetz, T("Netzteil wird angeschlossen")),
+            new(AusloeserTyp.WaechterStart, T("Hintergrunddienst startet (Anmeldung)")),
+            new(AusloeserTyp.Aufruf, T("Aufruf von außen (Aufgabenplanung)")),
         };
 
-        public static readonly Auswahl[] Bedingungen =
+        public static Auswahl[] Bedingungen => new Auswahl[]
         {
-            new(BedingungTyp.StandardIst, "Standardgerät heißt …"),
-            new(BedingungTyp.StandardIstNicht, "Standardgerät heißt nicht …"),
-            new(BedingungTyp.VorherigesStandardWar, "Vorheriges Standardgerät hieß …"),
-            new(BedingungTyp.EreignisGeraetIst, "Betroffenes Gerät heißt …"),
-            new(BedingungTyp.GeraetVerbunden, "Gerät ist verbunden"),
-            new(BedingungTyp.GeraetNichtVerbunden, "Gerät ist nicht verbunden"),
-            new(BedingungTyp.Uhrzeit, "Uhrzeit liegt zwischen"),
-            new(BedingungTyp.AmAkku, "Läuft am Akku"),
-            new(BedingungTyp.AmNetz, "Läuft am Netzteil"),
-            new(BedingungTyp.ProgrammLaeuft, "Programm läuft"),
-            new(BedingungTyp.ProgrammLaeuftNicht, "Programm läuft nicht"),
-            new(BedingungTyp.SitzungGesperrt, "Rechner ist gesperrt"),
-            new(BedingungTyp.SitzungEntsperrt, "Rechner ist entsperrt"),
+            new(BedingungTyp.StandardIst, T("Standardgerät heißt …")),
+            new(BedingungTyp.StandardIstNicht, T("Standardgerät heißt nicht …")),
+            new(BedingungTyp.VorherigesStandardWar, T("Vorheriges Standardgerät hieß …")),
+            new(BedingungTyp.EreignisGeraetIst, T("Betroffenes Gerät heißt …")),
+            new(BedingungTyp.GeraetVerbunden, T("Gerät ist verbunden")),
+            new(BedingungTyp.GeraetNichtVerbunden, T("Gerät ist nicht verbunden")),
+            new(BedingungTyp.Uhrzeit, T("Uhrzeit liegt zwischen")),
+            new(BedingungTyp.AmAkku, T("Läuft am Akku")),
+            new(BedingungTyp.AmNetz, T("Läuft am Netzteil")),
+            new(BedingungTyp.ProgrammLaeuft, T("Programm läuft")),
+            new(BedingungTyp.ProgrammLaeuftNicht, T("Programm läuft nicht")),
+            new(BedingungTyp.SitzungGesperrt, T("Rechner ist gesperrt")),
+            new(BedingungTyp.SitzungEntsperrt, T("Rechner ist entsperrt")),
         };
 
-        public static readonly Auswahl[] Aktionen =
+        public static Auswahl[] Aktionen => new Auswahl[]
         {
-            new(AktionTyp.Stumm, "Stummschalten"),
-            new(AktionTyp.StummAufheben, "Stummschaltung aufheben"),
-            new(AktionTyp.Lautstaerke, "Lautstärke setzen"),
-            new(AktionTyp.Warten, "Warten"),
+            new(AktionTyp.Stumm, T("Stummschalten")),
+            new(AktionTyp.StummAufheben, T("Stummschaltung aufheben")),
+            new(AktionTyp.Lautstaerke, T("Lautstärke setzen")),
+            new(AktionTyp.Warten, T("Warten")),
         };
 
-        public static readonly Auswahl[] Richtungen =
+        public static Auswahl[] Richtungen => new Auswahl[]
         {
-            new(Richtung.Beide, "Wiedergabe und Aufnahme"),
-            new(Richtung.Wiedergabe, "Wiedergabe"),
-            new(Richtung.Aufnahme, "Aufnahme"),
+            new(Richtung.Beide, T("Wiedergabe und Aufnahme")),
+            new(Richtung.Wiedergabe, T("Wiedergabe")),
+            new(Richtung.Aufnahme, T("Aufnahme")),
         };
 
-        public static readonly Auswahl[] Ziele =
+        public static Auswahl[] Ziele => new Auswahl[]
         {
-            new(Ziel.Alle, "alle Geräte (Lautsprecher und Mikrofone)"),
-            new(Ziel.AlleWiedergabe, "alle Wiedergabegeräte"),
-            new(Ziel.AlleAufnahme, "alle Mikrofone"),
-            new(Ziel.StandardWiedergabe, "Standard-Wiedergabegerät"),
-            new(Ziel.StandardAufnahme, "Standard-Mikrofon"),
-            new(Ziel.EreignisGeraet, "betroffenes Gerät"),
-            new(Ziel.GeraetMitName, "Gerät mit Namen …"),
+            new(Ziel.Alle, T("alle Geräte (Lautsprecher und Mikrofone)")),
+            new(Ziel.AlleWiedergabe, T("alle Wiedergabegeräte")),
+            new(Ziel.AlleAufnahme, T("alle Mikrofone")),
+            new(Ziel.StandardWiedergabe, T("Standard-Wiedergabegerät")),
+            new(Ziel.StandardAufnahme, T("Standard-Mikrofon")),
+            new(Ziel.EreignisGeraet, T("betroffenes Gerät")),
+            new(Ziel.GeraetMitName, T("Gerät mit Namen …")),
         };
 
         public static string Von(IEnumerable<Auswahl> liste, object wert) =>
@@ -101,12 +102,12 @@ namespace AutoMute.Kern
 
         /// <summary>„Technics|HDB“ -> „Technics“ oder „HDB“</summary>
         public static string Namen(string filter) =>
-            string.Join(" oder ", (filter ?? "").Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(n => $"„{n}“"));
+            string.Join(T(" oder "), (filter ?? "").Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(n => T("„{0}“", n)));
 
         public static string RichtungKurz(Richtung r) => r switch
         {
-            Richtung.Wiedergabe => " (Wiedergabe)",
-            Richtung.Aufnahme => " (Aufnahme)",
+            Richtung.Wiedergabe => T(" (Wiedergabe)"),
+            Richtung.Aufnahme => T(" (Aufnahme)"),
             _ => ""
         };
     }
@@ -137,23 +138,23 @@ namespace AutoMute.Kern
         /// <summary>Als Nebensatz nach „Wenn …“.</summary>
         public string Beschreibung()
         {
-            string geraet = Geraet.Trim().Length > 0 ? Texte.Namen(Geraet) : "ein Audiogerät";
-            string art = Richtung switch { Richtung.Wiedergabe => "Wiedergabegerät", Richtung.Aufnahme => "Mikrofon", _ => "Audiogerät" };
-            if (Geraet.Trim().Length == 0 && Richtung == Richtung.Wiedergabe) geraet = "ein Wiedergabegerät";
-            if (Geraet.Trim().Length == 0 && Richtung == Richtung.Aufnahme) geraet = "ein Mikrofon";
+            string geraet = Geraet.Trim().Length > 0 ? Texte.Namen(Geraet) : T("ein Audiogerät");
+            string art = Richtung switch { Richtung.Wiedergabe => T("Wiedergabegerät"), Richtung.Aufnahme => T("Mikrofon##Satz"), _ => T("Audiogerät") };
+            if (Geraet.Trim().Length == 0 && Richtung == Richtung.Wiedergabe) geraet = T("ein Wiedergabegerät");
+            if (Geraet.Trim().Length == 0 && Richtung == Richtung.Aufnahme) geraet = T("ein Mikrofon");
             return Typ switch
             {
-                AusloeserTyp.Gesperrt => "der Rechner gesperrt wird",
-                AusloeserTyp.Entsperrt => "der Rechner entsperrt wird",
-                AusloeserTyp.Standby => "Standby oder Ruhezustand beginnt",
-                AusloeserTyp.Aufgewacht => "der Rechner aus dem Standby aufwacht",
-                AusloeserTyp.StandardGeaendert => $"das Standard-{art} wechselt",
-                AusloeserTyp.GeraetGetrennt => $"{geraet} getrennt wird",
-                AusloeserTyp.GeraetVerbunden => $"{geraet} verbunden wird",
-                AusloeserTyp.AufAkku => "das Netzteil getrennt wird",
-                AusloeserTyp.AufNetz => "das Netzteil angeschlossen wird",
-                AusloeserTyp.WaechterStart => "der Hintergrunddienst startet",
-                AusloeserTyp.Aufruf => Text.Trim().Length > 0 ? $"die Aufgabenplanung „{Text.Trim()}“ aufruft" : "die Aufgabenplanung AutoMute aufruft",
+                AusloeserTyp.Gesperrt => T("der Rechner gesperrt wird"),
+                AusloeserTyp.Entsperrt => T("der Rechner entsperrt wird"),
+                AusloeserTyp.Standby => T("Standby oder Ruhezustand beginnt##Satz"),
+                AusloeserTyp.Aufgewacht => T("der Rechner aus dem Standby aufwacht"),
+                AusloeserTyp.StandardGeaendert => T("das Standard-{0} wechselt", art),
+                AusloeserTyp.GeraetGetrennt => T("{0} getrennt wird", geraet),
+                AusloeserTyp.GeraetVerbunden => T("{0} verbunden wird", geraet),
+                AusloeserTyp.AufAkku => T("das Netzteil getrennt wird"),
+                AusloeserTyp.AufNetz => T("das Netzteil angeschlossen wird"),
+                AusloeserTyp.WaechterStart => T("der Hintergrunddienst startet"),
+                AusloeserTyp.Aufruf => Text.Trim().Length > 0 ? T("die Aufgabenplanung „{0}“ aufruft", Text.Trim()) : T("die Aufgabenplanung AutoMute aufruft"),
                 _ => Typ.ToString()
             };
         }
@@ -182,22 +183,22 @@ namespace AutoMute.Kern
         {
             // als Nebensatz nach „sofern …“
             string g = Texte.Namen(Geraet), prog = Texte.Namen(Programm);
-            string std = Richtung switch { Richtung.Wiedergabe => "das Standard-Wiedergabegerät", Richtung.Aufnahme => "das Standard-Mikrofon", _ => "ein Standardgerät" };
+            string std = Richtung switch { Richtung.Wiedergabe => T("das Standard-Wiedergabegerät"), Richtung.Aufnahme => T("das Standard-Mikrofon"), _ => T("ein Standardgerät") };
             switch (Typ)
             {
-                case BedingungTyp.StandardIst: return $"{std} {g} heißt";
-                case BedingungTyp.StandardIstNicht: return $"{std} nicht {g} heißt";
-                case BedingungTyp.VorherigesStandardWar: return $"vorher {g} Standard war";
-                case BedingungTyp.EreignisGeraetIst: return $"das betroffene Gerät {g} heißt";
-                case BedingungTyp.GeraetVerbunden: return $"{g} verbunden ist";
-                case BedingungTyp.GeraetNichtVerbunden: return $"{g} nicht verbunden ist";
-                case BedingungTyp.Uhrzeit: return $"es zwischen {Von} und {Bis} Uhr ist";
-                case BedingungTyp.AmAkku: return "der Rechner am Akku läuft";
-                case BedingungTyp.AmNetz: return "der Rechner am Netzteil hängt";
-                case BedingungTyp.ProgrammLaeuft: return $"{prog} läuft";
-                case BedingungTyp.ProgrammLaeuftNicht: return $"{prog} nicht läuft";
-                case BedingungTyp.SitzungGesperrt: return "der Rechner gesperrt ist";
-                case BedingungTyp.SitzungEntsperrt: return "der Rechner entsperrt ist";
+                case BedingungTyp.StandardIst: return T("{0} {1} heißt", std, g);
+                case BedingungTyp.StandardIstNicht: return T("{0} nicht {1} heißt", std, g);
+                case BedingungTyp.VorherigesStandardWar: return T("vorher {0} Standard war", g);
+                case BedingungTyp.EreignisGeraetIst: return T("das betroffene Gerät {0} heißt", g);
+                case BedingungTyp.GeraetVerbunden: return T("{0} verbunden ist", g);
+                case BedingungTyp.GeraetNichtVerbunden: return T("{0} nicht verbunden ist", g);
+                case BedingungTyp.Uhrzeit: return T("es zwischen {0} und {1} Uhr ist", Von, Bis);
+                case BedingungTyp.AmAkku: return T("der Rechner am Akku läuft");
+                case BedingungTyp.AmNetz: return T("der Rechner am Netzteil hängt");
+                case BedingungTyp.ProgrammLaeuft: return T("{0} läuft", prog);
+                case BedingungTyp.ProgrammLaeuftNicht: return T("{0} nicht läuft", prog);
+                case BedingungTyp.SitzungGesperrt: return T("der Rechner gesperrt ist");
+                case BedingungTyp.SitzungEntsperrt: return T("der Rechner entsperrt ist");
                 default: return Typ.ToString();
             }
         }
@@ -225,20 +226,20 @@ namespace AutoMute.Kern
         {
             string ziel = Ziel switch
             {
-                Ziel.Alle => "alle Lautsprecher und Mikrofone",
-                Ziel.AlleWiedergabe => "alle Wiedergabegeräte",
-                Ziel.AlleAufnahme => "alle Mikrofone",
-                Ziel.StandardWiedergabe => "das Standard-Wiedergabegerät",
-                Ziel.StandardAufnahme => "das Standard-Mikrofon",
-                Ziel.EreignisGeraet => "das betroffene Gerät",
+                Ziel.Alle => T("alle Lautsprecher und Mikrofone"),
+                Ziel.AlleWiedergabe => T("alle Wiedergabegeräte##Satz"),
+                Ziel.AlleAufnahme => T("alle Mikrofone##Satz"),
+                Ziel.StandardWiedergabe => T("das Standard-Wiedergabegerät"),
+                Ziel.StandardAufnahme => T("das Standard-Mikrofon"),
+                Ziel.EreignisGeraet => T("das betroffene Gerät"),
                 _ => Texte.Namen(Geraet)
             };
             return Typ switch
             {
-                AktionTyp.Stumm => $"{ziel} stummschalten",
-                AktionTyp.StummAufheben => $"{ziel} wieder einschalten",
-                AktionTyp.Lautstaerke => $"{ziel} auf {Wert:0} % Lautstärke stellen",
-                AktionTyp.Warten => $"{Wert:0} ms warten",
+                AktionTyp.Stumm => T("{0} stummschalten", ziel),
+                AktionTyp.StummAufheben => T("{0} wieder einschalten", ziel),
+                AktionTyp.Lautstaerke => T("{0} auf {1:0} % Lautstärke stellen", ziel, Wert),
+                AktionTyp.Warten => T("{0:0} ms warten", Wert),
                 _ => Typ.ToString()
             };
         }
@@ -246,7 +247,7 @@ namespace AutoMute.Kern
 
     public sealed class Regel : Beobachtbar
     {
-        string _name = "Neue Regel"; bool _aktiv = true; double _verzoegerung;
+        string _name = T("Neue Regel"); bool _aktiv = true; double _verzoegerung;
         public string Name { get => _name; set => Setze(ref _name, value ?? ""); }
         public bool Aktiv { get => _aktiv; set => Setze(ref _aktiv, value); }
         /// <summary>Wartezeit vor dem Ausführen; danach werden die Bedingungen erneut geprüft.</summary>
@@ -260,12 +261,12 @@ namespace AutoMute.Kern
         {
             get
             {
-                if (Ausloeser.Count == 0) return "Ohne Auslöser – greift nie.";
-                string wenn = string.Join(" oder ", Ausloeser.Select(a => a.Beschreibung()));
-                string sofern = Bedingungen.Count == 0 ? "" : ", sofern " + string.Join(" und ", Bedingungen.Select(b => b.Beschreibung()));
-                string verz = VerzoegerungMs > 0 ? $"nach {VerzoegerungMs:0} ms " : "";
-                string dann = Aktionen.Count == 0 ? "nichts tun" : string.Join(", dann ", Aktionen.Select(a => a.Beschreibung()));
-                return $"Wenn {wenn}{sofern}: {verz}{dann}.";
+                if (Ausloeser.Count == 0) return T("Ohne Auslöser – greift nie.");
+                string wenn = string.Join(T(" oder "), Ausloeser.Select(a => a.Beschreibung()));
+                string sofern = Bedingungen.Count == 0 ? "" : T(", sofern ") + string.Join(T(" und "), Bedingungen.Select(b => b.Beschreibung()));
+                string verz = VerzoegerungMs > 0 ? T("nach {0:0} ms ", VerzoegerungMs) : "";
+                string dann = Aktionen.Count == 0 ? T("nichts tun") : string.Join(T(", dann "), Aktionen.Select(a => a.Beschreibung()));
+                return T("Wenn {0}{1}: {2}{3}.", wenn, sofern, verz, dann);
             }
         }
 
@@ -277,6 +278,8 @@ namespace AutoMute.Kern
     public sealed class Konfiguration
     {
         public int Version { get; set; } = 1;
+        /// <summary>Anzeigesprache: „auto“ (wie Windows), „de“ oder „en“. Fehlt in Dateien bis 2.3, dann gilt „auto“.</summary>
+        public string Sprache { get; set; } = Auto;
         public List<Regel> Regeln { get; set; } = new();
 
         /// <summary>
@@ -303,14 +306,14 @@ namespace AutoMute.Kern
         public static Konfiguration Standard()
         {
             var k = new Konfiguration();
-            var r1 = new Regel { Name = "Sperren und Standby" };
+            var r1 = new Regel { Name = T("Sperren und Standby") };
             r1.Ausloeser.Add(new Ausloeser { Typ = AusloeserTyp.Gesperrt });
             r1.Ausloeser.Add(new Ausloeser { Typ = AusloeserTyp.Standby });
             r1.Ausloeser.Add(new Ausloeser { Typ = AusloeserTyp.Aufruf });
             r1.Aktionen.Add(new Aktion { Typ = AktionTyp.Stumm, Ziel = Ziel.Alle });
             k.Regeln.Add(r1);
 
-            var r2 = new Regel { Name = "Audiogerät wechselt" };
+            var r2 = new Regel { Name = T("Audiogerät wechselt") };
             r2.Ausloeser.Add(new Ausloeser { Typ = AusloeserTyp.StandardGeaendert, Richtung = Richtung.Beide });
             r2.Aktionen.Add(new Aktion { Typ = AktionTyp.Stumm, Ziel = Ziel.Alle });
             k.Regeln.Add(r2);
@@ -326,7 +329,7 @@ namespace AutoMute.Kern
                 return std;
             }
             var json = File.ReadAllText(pfad);
-            return JsonSerializer.Deserialize<Konfiguration>(json, JsonOptionen) ?? throw new InvalidDataException("regeln.json ist leer");
+            return JsonSerializer.Deserialize<Konfiguration>(json, JsonOptionen) ?? throw new InvalidDataException(T("regeln.json ist leer"));
         }
 
         public void Speichern(string pfad)
@@ -446,7 +449,7 @@ namespace AutoMute.Kern
                 if (File.Exists(Datei))
                     return new(JsonSerializer.Deserialize<Dictionary<string, bool>>(File.ReadAllText(Datei)), StringComparer.OrdinalIgnoreCase);
             }
-            catch (Exception ex) { Protokoll.Schreibe("kopfhoerer-status.json nicht lesbar: " + ex.Message); }
+            catch (Exception ex) { Protokoll.Schreibe(T("kopfhoerer-status.json nicht lesbar: ") + ex.Message); }
             return new(StringComparer.OrdinalIgnoreCase);
         }
 
@@ -467,7 +470,7 @@ namespace AutoMute.Kern
                     File.WriteAllText(Datei + ".neu", JsonSerializer.Serialize(s, Konfiguration.JsonOptionen));
                     File.Move(Datei + ".neu", Datei, true);
                 }
-                catch (Exception ex) { Protokoll.Schreibe("Kopfhörer-Status nicht gespeichert: " + ex.Message); }
+                catch (Exception ex) { Protokoll.Schreibe(T("Kopfhörer-Status nicht gespeichert: ") + ex.Message); }
             }
         }
     }

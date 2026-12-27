@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- Echttest: unterscheidet Audio.StummBeobachter Schaltungen durch AutoMute von fremden (von Hand)? -->
   <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0-windows</TargetFramework><Nullable>disable</Nullable><PlatformTarget>x64</PlatformTarget><ImplicitUsings>disable</ImplicitUsings></PropertyGroup>
-  <ItemGroup><Compile Include="..\..\Kern\Audio.cs" /></ItemGroup>
+  <ItemGroup><Compile Include="..\..\Kern\Audio.cs;..\..\Kern\Sprachen.cs;..\..\Kern\Englisch.cs" /></ItemGroup>
 </Project>

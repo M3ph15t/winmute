@@ -11,13 +11,15 @@ using AutoMute.Kern;
 using Microsoft.Win32;
 using Wpf.Ui.Appearance;
 using Wpf.Ui.Controls;
+using static AutoMute.Kern.Sprachen;
 
 namespace AutoMute.Gui
 {
     public partial class App : Application
     {
-        public static int Starten(string startseite = null)
+        public static int Starten(string startseite = null, bool beispiel = false)
         {
+            if (beispiel) Gui.Beispiel.Einrichten();
             // Testmodus (AUTOMUTE_DATEN gesetzt) mit eigener Sperre, damit eine offene echte Oberfläche nicht stört
             string sperre = string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("AUTOMUTE_DATEN"))
                 ? @"Local\AutoMuteEinstellungen" : @"Local\AutoMuteEinstellungenTest";
@@ -28,6 +30,7 @@ namespace AutoMute.Gui
             app.InitializeComponent();
             ApplicationThemeManager.Apply(SystemIstDunkel() ? ApplicationTheme.Dark : ApplicationTheme.Light, WindowBackdropType.Mica, true);
             GuiZustand.Laden();
+            Einstellen(GuiZustand.Konfiguration.Sprache);
             return app.Run(new HauptFenster(startseite));
         }
 
@@ -89,7 +92,7 @@ namespace AutoMute.Gui
         {
             try
             {
-                GeraeteNamen = new Audio().Geraete(false).Select(g => g.Name)
+                GeraeteNamen = NeuesAudio().Geraete(false).Select(g => g.Name)
                     .Where(n => !string.IsNullOrWhiteSpace(n)).Distinct(StringComparer.OrdinalIgnoreCase)
                     .OrderBy(n => n, StringComparer.CurrentCultureIgnoreCase).ToList();
             }
@@ -103,18 +106,29 @@ namespace AutoMute.Gui
                 Title = titel,
                 Content = text,
                 PrimaryButtonText = ja,
-                CloseButtonText = "Abbrechen",
+                CloseButtonText = T("Abbrechen"),
                 DefaultButton = ContentDialogButton.Close,
             };
             return await d.ShowAsync() == ContentDialogResult.Primary;
         }
 
+        // ----- Audiogeräte: echte oder (--beispiel) erfundene -----
+
+        public static IAudioZugriff NeuesAudio() => Beispiel.An ? Beispiel.Audio : new Audio();
+
+        /// <summary>Schaltet wie von Hand (zählt als Einstellung des Benutzers).</summary>
+        public static bool SetzeStummVonHand(string id, bool stumm) =>
+            Beispiel.An ? Beispiel.Audio.SetzeStumm(id, stumm) : new Audio().SetzeStumm(id, stumm, vonHand: true);
+
         // ----- Hintergrunddienst -----
+
+        public static bool DienstLaeuft() => Beispiel.An ? Beispiel.DienstLaeuft : Waechter.Laeuft();
 
         public static string ExePfad => Environment.ProcessPath;
 
         public static bool DienstStarten()
         {
+            if (Beispiel.An) return Beispiel.DienstLaeuft = true;
             try
             {
                 var psi = new ProcessStartInfo("schtasks.exe", @"/run /tn ""\AutoMute\Watcher""") { CreateNoWindow = true, UseShellExecute = false };
@@ -127,7 +141,11 @@ namespace AutoMute.Gui
             catch { return false; }
         }
 
-        public static bool DienstBeenden() => Waechter.BeendenAnfordern() && WarteAuf(false);
+        public static bool DienstBeenden()
+        {
+            if (Beispiel.An) { Beispiel.DienstLaeuft = false; return true; }
+            return Waechter.BeendenAnfordern() && WarteAuf(false);
+        }
 
         static bool WarteAuf(bool laufen)
         {

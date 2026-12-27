@@ -3,12 +3,16 @@
 //   AutoMute.exe --watch         -> Hintergrunddienst (Aufgabe \AutoMute\Watcher)
 //   AutoMute.exe --beenden       -> laufenden Hintergrunddienst beenden
 //   AutoMute.exe --geraete       -> Audiogeräte in der Konsole auflisten
+//   ... --sprache auto|de|en     -> zusätzlich bei jedem Aufruf: Anzeigesprache nur für diesen Start (auch --language)
+//   AutoMute.exe --beispiel      -> Oberfläche mit erfundenen Geräten zum Ansehen und Testen: schaltet nichts, berührt weder
+//                                   Dienst noch eigene Regeln; Seite und Sprache wählbar wie oben (--beispiel Kopfhoerer --sprache en)
 //   AutoMute.exe <Text>          -> Auslöser „Aufruf von außen“ mit diesem Text (z. B. „Aufgabe“), dann Ende
 using System;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using AutoMute.Kern;
+using static AutoMute.Kern.Sprachen;
 
 namespace AutoMute
 {
@@ -17,12 +21,15 @@ namespace AutoMute
         [STAThread]
         public static int Main(string[] args)
         {
+            args = SchalterAuswerten(args); // --sprache auto|de|en
             string a0 = args.Length > 0 ? args[0] : "";
             switch (a0.ToLowerInvariant())
             {
                 case "":
                 case "--einstellungen":
                     return Gui.App.Starten(args.Length > 1 ? args[1] : null);
+                case "--beispiel":
+                    return Gui.App.Starten(args.Length > 1 ? args[1] : null, beispiel: true);
                 case "--watch":
                     return Waechter.Start();
                 case "--beenden":
@@ -40,6 +47,7 @@ namespace AutoMute
             {
                 var werk = new Regelwerk(new Audio(), new EchterSystemZustand());
                 werk.Konfiguration = Konfiguration.Laden(Pfade.Regeln);
+                Einstellen(werk.Konfiguration.Sprache);
                 var offen = werk.Verarbeite(new Ereignis { Typ = AusloeserTyp.Aufruf, Text = text });
                 if (offen.Count > 0) Task.WaitAll(offen.ToArray(), TimeSpan.FromSeconds(90));
                 return 0;
@@ -47,10 +55,10 @@ namespace AutoMute
             catch (Exception ex)
             {
                 // Notbremse: wenn die Regeln nicht lesbar sind, wie früher alles stummschalten
-                Protokoll.Schreibe($"Aufruf „{text}“ -> Regeln nicht lesbar ({ex.Message}), schalte alles stumm");
+                Protokoll.Schreibe(T("Aufruf „{0}“ -> Regeln nicht lesbar ({1}), schalte alles stumm", text, ex.Message));
                 var audio = new Audio();
                 int n = audio.Geraete(true).Count(g => audio.SetzeStumm(g.Id, true));
-                Protokoll.Schreibe($"Aufruf „{text}“ -> {n} Gerät(e) stummgeschaltet");
+                Protokoll.Schreibe(T("Aufruf „{0}“", text) + " -> " + Tn(n, "{0} Gerät(e) stummgeschaltet"));
                 return 2;
             }
         }
@@ -58,10 +66,11 @@ namespace AutoMute
         static int GeraeteAusgeben()
         {
             AttachConsole(-1);
+            try { Einstellen(Konfiguration.Laden(Pfade.Regeln, anlegenFallsFehlt: false).Sprache); } catch { }
             var audio = new Audio();
             foreach (var g in audio.Geraete(false).OrderBy(g => g.Fluss).ThenBy(g => g.Status).ThenBy(g => g.Name))
-                Console.WriteLine($"{g.Fluss,-11} {g.StatusText,-16} {(g.IstStandard ? "Standard" : ""),-9} {(g.Stumm == true ? "stumm" : g.Stumm == false ? "an" : ""),-6} {(g.Lautstaerke?.ToString() ?? ""),4}  {g.Name}");
-            Console.WriteLine($"Watcher läuft: {(Waechter.Laeuft() ? "ja" : "nein")}");
+                Console.WriteLine($"{(g.Fluss == Fluss.Aufnahme ? T("Aufnahme") : T("Wiedergabe")),-11} {g.StatusText,-16} {(g.IstStandard ? T("Standard") : ""),-9} {(g.Stumm == true ? T("stumm") : g.Stumm == false ? T("an") : ""),-6} {(g.Lautstaerke?.ToString() ?? ""),4}  {g.Name}");
+            Console.WriteLine(Waechter.Laeuft() ? T("Watcher läuft: ja") : T("Watcher läuft: nein"));
             return 0;
         }
 

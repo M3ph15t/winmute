@@ -2,7 +2,8 @@
       xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
       xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
-      Title="Protokoll"
+      xmlns:local="clr-namespace:AutoMute.Gui"
+      Title="{local:T 'Protokoll'}"
       Foreground="{DynamicResource TextFillColorPrimaryBrush}">
     <Grid Margin="36,20,36,24">
         <Grid.RowDefinitions>
@@ -11,12 +12,12 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
-        <TextBlock Text="Protokoll" Style="{StaticResource Seitentitel}" />
+        <TextBlock Text="{local:T 'Protokoll'}" Style="{StaticResource Seitentitel}" />
         <TextBlock Grid.Row="1" Style="{StaticResource Untertitel}"
-                   Text="Was AutoMute getan hat, neueste Einträge oben. Wird alle zwei Sekunden aktualisiert, solange die Seite offen ist." />
+                   Text="{local:T 'Was AutoMute getan hat, neueste Einträge oben. Wird alle zwei Sekunden aktualisiert, solange die Seite offen ist.'}" />
         <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,16,0,12">
-            <ui:Button Content="Aktualisieren" Icon="{ui:SymbolIcon ArrowClockwise24}" Click="Aktualisieren_Click" Margin="0,0,8,0" />
-            <ui:Button Content="Ordner öffnen" Icon="{ui:SymbolIcon FolderOpen24}" Click="Ordner_Click" />
+            <ui:Button Content="{local:T 'Aktualisieren'}" Icon="{ui:SymbolIcon ArrowClockwise24}" Click="Aktualisieren_Click" Margin="0,0,8,0" />
+            <ui:Button Content="{local:T 'Ordner öffnen'}" Icon="{ui:SymbolIcon FolderOpen24}" Click="Ordner_Click" />
         </StackPanel>
         <Border Grid.Row="3" Style="{StaticResource Karte}" Padding="0">
             <TextBox x:Name="Text" IsReadOnly="True" BorderThickness="0" Background="Transparent"

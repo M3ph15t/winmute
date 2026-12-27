@@ -18,7 +18,7 @@ static class Program
         Console.WriteLine($"Gerät: {g.Name}, stumm: {start}");
         var meldungen = new List<(bool stumm, bool auto)>();
         using var b = new Audio.StummBeobachter();
-        b.StummGeaendert += (id, s, auto) => { lock (meldungen) meldungen.Add((s, auto)); };
+        b.StummGeaendert += (id, s, kontext) => { lock (meldungen) meldungen.Add((s, kontext == Audio.AutoMuteKontext)); };
         if (!b.Beobachte(g.Id)) { Console.WriteLine("Beobachten fehlgeschlagen."); return 2; }
         int fehler = 0;
         void Schritt(bool stumm, bool vonHand)

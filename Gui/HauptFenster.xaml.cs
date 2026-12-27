@@ -41,6 +41,18 @@ namespace AutoMute.Gui
             };
         }
 
+        /// <summary>Ersetzt das Fenster durch ein neues auf dieser Seite (nach einem Sprachwechsel).</summary>
+        public void NeuAufbauen(string seite)
+        {
+            var neu = new HauptFenster(seite) { WindowStartupLocation = WindowStartupLocation.Manual };
+            var r = WindowState == WindowState.Normal ? new Rect(Left, Top, Width, Height) : RestoreBounds;
+            neu.Left = r.Left; neu.Top = r.Top; neu.Width = r.Width; neu.Height = r.Height;
+            neu.WindowState = WindowState;
+            Application.Current.MainWindow = neu;
+            neu.Show();
+            Close();
+        }
+
         void AeusseresScrollenAus()
         {
             foreach (var p in Nachfahren<NavigationViewContentPresenter>(Navigation))

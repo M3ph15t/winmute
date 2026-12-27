@@ -5,6 +5,7 @@ using System.Linq;
 using System.Windows;
 using AutoMute.Kern;
 using Wpf.Ui.Controls;
+using static AutoMute.Kern.Sprachen;
 
 namespace AutoMute.Gui
 {
@@ -18,7 +19,7 @@ namespace AutoMute.Gui
             Regel = regel;
             InitializeComponent();
             DataContext = regel;
-            Title = neu ? "Neue Regel" : "Regel bearbeiten";
+            Title = neu ? T("Neue Regel") : T("Regel bearbeiten");
             Titelleiste.Title = Title;
 
             // Zusammenfassung bei jeder Änderung neu berechnen
@@ -54,19 +55,19 @@ namespace AutoMute.Gui
         List<string> Pruefen()
         {
             var f = new List<string>();
-            if (string.IsNullOrWhiteSpace(Regel.Name)) f.Add("Die Regel braucht einen Namen.");
-            if (Regel.Ausloeser.Count == 0) f.Add("Mindestens ein Auslöser ist nötig.");
-            if (Regel.Aktionen.Count == 0) f.Add("Mindestens eine Aktion ist nötig.");
+            if (string.IsNullOrWhiteSpace(Regel.Name)) f.Add(T("Die Regel braucht einen Namen."));
+            if (Regel.Ausloeser.Count == 0) f.Add(T("Mindestens ein Auslöser ist nötig."));
+            if (Regel.Aktionen.Count == 0) f.Add(T("Mindestens eine Aktion ist nötig."));
             foreach (var b in Regel.Bedingungen)
             {
-                if (b.ZeigeGeraet && string.IsNullOrWhiteSpace(b.Geraet)) f.Add($"Bedingung „{Texte.Von(Texte.Bedingungen, b.Typ)}“: Gerätename fehlt.");
-                if (b.ZeigeProgramm && string.IsNullOrWhiteSpace(b.Programm)) f.Add($"Bedingung „{Texte.Von(Texte.Bedingungen, b.Typ)}“: Programmname fehlt.");
-                if (b.ZeigeZeit && (!Regelwerk.Uhrzeit(b.Von, out _) || !Regelwerk.Uhrzeit(b.Bis, out _))) f.Add("Uhrzeit bitte als HH:MM angeben, z. B. 22:00.");
+                if (b.ZeigeGeraet && string.IsNullOrWhiteSpace(b.Geraet)) f.Add(T("Bedingung „{0}“: Gerätename fehlt.", Texte.Von(Texte.Bedingungen, b.Typ)));
+                if (b.ZeigeProgramm && string.IsNullOrWhiteSpace(b.Programm)) f.Add(T("Bedingung „{0}“: Programmname fehlt.", Texte.Von(Texte.Bedingungen, b.Typ)));
+                if (b.ZeigeZeit && (!Regelwerk.Uhrzeit(b.Von, out _) || !Regelwerk.Uhrzeit(b.Bis, out _))) f.Add(T("Uhrzeit bitte als HH:MM angeben, z. B. 22:00."));
             }
             foreach (var a in Regel.Aktionen)
             {
-                if (a.ZeigeGeraet && string.IsNullOrWhiteSpace(a.Geraet)) f.Add("Aktion „Gerät mit Namen“: Gerätename fehlt.");
-                if (a.Typ == AktionTyp.Lautstaerke && (a.Wert < 0 || a.Wert > 100)) f.Add("Lautstärke muss zwischen 0 und 100 % liegen.");
+                if (a.ZeigeGeraet && string.IsNullOrWhiteSpace(a.Geraet)) f.Add(T("Aktion „Gerät mit Namen“: Gerätename fehlt."));
+                if (a.Typ == AktionTyp.Lautstaerke && (a.Wert < 0 || a.Wert > 100)) f.Add(T("Lautstärke muss zwischen 0 und 100 % liegen."));
             }
             return f.Distinct().ToList();
         }
@@ -76,7 +77,7 @@ namespace AutoMute.Gui
             var fehler = Pruefen();
             if (fehler.Count > 0)
             {
-                Fehler.Title = "Noch nicht vollständig";
+                Fehler.Title = T("Noch nicht vollständig");
                 Fehler.Message = string.Join(" ", fehler);
                 Fehler.IsOpen = true;
                 return;

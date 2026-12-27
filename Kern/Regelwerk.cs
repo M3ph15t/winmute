@@ -6,6 +6,7 @@ using System.Globalization;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
+using static AutoMute.Kern.Sprachen;
 
 namespace AutoMute.Kern
 {
@@ -23,20 +24,19 @@ namespace AutoMute.Kern
         {
             get
             {
-                string fl = Fluss == Kern.Fluss.Aufnahme ? "Mikrofon" : "Wiedergabe";
                 return Typ switch
                 {
-                    AusloeserTyp.Gesperrt => "Gesperrt",
-                    AusloeserTyp.Entsperrt => "Entsperrt",
-                    AusloeserTyp.Standby => "Standby/Ruhezustand",
-                    AusloeserTyp.Aufgewacht => "Aufgewacht",
-                    AusloeserTyp.StandardGeaendert => $"Standard-{fl}: {VorherName ?? "–"} → {GeraetName ?? "kein Gerät"}",
-                    AusloeserTyp.GeraetGetrennt => $"getrennt: {GeraetName}",
-                    AusloeserTyp.GeraetVerbunden => $"verbunden: {GeraetName}",
-                    AusloeserTyp.AufAkku => "Netzteil getrennt",
-                    AusloeserTyp.AufNetz => "Netzteil angeschlossen",
-                    AusloeserTyp.WaechterStart => "Hintergrunddienst gestartet",
-                    AusloeserTyp.Aufruf => $"Aufruf „{Text}“",
+                    AusloeserTyp.Gesperrt => T("Gesperrt"),
+                    AusloeserTyp.Entsperrt => T("Entsperrt"),
+                    AusloeserTyp.Standby => T("Standby/Ruhezustand"),
+                    AusloeserTyp.Aufgewacht => T("Aufgewacht"),
+                    AusloeserTyp.StandardGeaendert => T(Fluss == Kern.Fluss.Aufnahme ? "Standard-Mikrofon: {0} → {1}" : "Standard-Wiedergabe: {0} → {1}", VorherName ?? "–", GeraetName ?? T("kein Gerät")),
+                    AusloeserTyp.GeraetGetrennt => T("getrennt: {0}", GeraetName),
+                    AusloeserTyp.GeraetVerbunden => T("verbunden: {0}", GeraetName),
+                    AusloeserTyp.AufAkku => T("Netzteil getrennt"),
+                    AusloeserTyp.AufNetz => T("Netzteil angeschlossen"),
+                    AusloeserTyp.WaechterStart => T("Hintergrunddienst gestartet"),
+                    AusloeserTyp.Aufruf => T("Aufruf „{0}“", Text),
                     _ => Typ.ToString()
                 };
             }
@@ -140,13 +140,13 @@ namespace AutoMute.Kern
             // (z. B. schon zurückgenommen), ist die Meldung überholt.
             if (_audio.IstStumm(id) is bool jetzt && jetzt != stumm) return false;
             bool frei = Konfiguration.IstFreigegeben(name);
-            string wie = stumm ? "stummgeschaltet" : "eingeschaltet";
+            string wie = stumm ? T("stummgeschaltet") : T("eingeschaltet");
 
             if (kontext == Audio.RealtekKontext)
             {
                 if (!frei)
                 {
-                    if (!stumm && Merker.Setze(id, false)) Log($"{name}: vom Realtek-Audiodienst eingeschaltet");
+                    if (!stumm && Merker.Setze(id, false)) Log(T("{0}: vom Realtek-Audiodienst eingeschaltet", name));
                     return false;
                 }
                 bool soll = SollStumm(name);
@@ -156,18 +156,19 @@ namespace AutoMute.Kern
                 {
                     int i = nr - SofortVersuche - 1;
                     if (i < PausenMs.Length) Spaeter(id, name, PausenMs[i]);
-                    else if (i == PausenMs.Length) Log($"{name}: Realtek-Audiodienst schaltet immer wieder um, AutoMute gibt vorerst auf (gespeichert bleibt: {(soll ? "stumm" : "Ton an")})");
+                    else if (i == PausenMs.Length) Log(T("{0}: Realtek-Audiodienst schaltet immer wieder um, AutoMute gibt vorerst auf (gespeichert bleibt: {1})", name, soll ? T("stumm") : T("Ton an")));
                     return false;
                 }
                 bool ok = SollHerstellen(id, soll);
-                Log($"{name}: vom Realtek-Audiodienst {wie} ({nr}. Mal) -> " + (!ok ? "ließ sich nicht zurücknehmen" : soll ? "wieder stumm" : "Ton wieder an"));
+                Log(T("{0}: vom Realtek-Audiodienst {1} ({2}. Mal) -> ", name, wie, nr) + (!ok ? T("ließ sich nicht zurücknehmen") : soll ? T("wieder stumm") : T("Ton wieder an")));
                 return ok;
             }
 
             bool warGemerkt = Merker.Setze(id, false);
             if (frei) Status.Setze(name, stumm);
             if (frei || warGemerkt)
-                Log($"{name}: von außen {wie} (Kontext {(kontext == Guid.Empty ? "leer" : kontext)}) – gilt als deine Einstellung{(frei ? " und ist gespeichert" : "")}");
+                Log(T(frei ? "{0}: von außen {1} (Kontext {2}) – gilt als deine Einstellung und ist gespeichert"
+                           : "{0}: von außen {1} (Kontext {2}) – gilt als deine Einstellung", name, wie, kontext == Guid.Empty ? T("leer") : kontext));
             return false;
         }
 
@@ -178,7 +179,7 @@ namespace AutoMute.Kern
             bool soll = SollStumm(name);
             if (_audio.IstStumm(id) is not bool ist || ist == soll) return;
             bool ok = SollHerstellen(id, soll);
-            Log($"Nachkontrolle: {name} -> " + (!ok ? "ließ sich nicht umschalten" : soll ? "wieder stumm wie gespeichert" : "Ton wieder an wie gespeichert"));
+            Log(T("Nachkontrolle: {0} -> ", name) + (!ok ? T("ließ sich nicht umschalten") : soll ? T("wieder stumm wie gespeichert") : T("Ton wieder an wie gespeichert")));
         }
 
         /// <summary>Gleiche Regel + gleicher Auslöser + gleiche Richtung innerhalb dieser Zeit wird nur einmal ausgeführt.</summary>
@@ -202,7 +203,7 @@ namespace AutoMute.Kern
             foreach (var r in regeln)
             {
                 if (!r.Aktiv || !r.Ausloeser.Any(a => AusloeserPasst(a, e))) continue;
-                if (!BedingungenErfuellt(r, e, out string grund)) { Log($"{r.Name}: {e.Beschreibung} -> übersprungen ({grund})"); continue; }
+                if (!BedingungenErfuellt(r, e, out string grund)) { Log(T("{0}: {1} -> übersprungen ({2})", r.Name, e.Beschreibung, grund)); continue; }
 
                 string schluessel = r.Name + "|" + e.Typ + "|" + e.Fluss;
                 var jetzt = DateTime.UtcNow;
@@ -218,14 +219,14 @@ namespace AutoMute.Kern
                     verzoegert.Add(Task.Run(async () =>
                     {
                         await Task.Delay(TimeSpan.FromMilliseconds(regel.VerzoegerungMs));
-                        if (!BedingungenErfuellt(regel, e, out string g2)) { Log($"{regel.Name}: {e.Beschreibung} -> nach Verzögerung übersprungen ({g2})"); return; }
+                        if (!BedingungenErfuellt(regel, e, out string g2)) { Log(T("{0}: {1} -> nach Verzögerung übersprungen ({2})", regel.Name, e.Beschreibung, g2)); return; }
                         Log($"{regel.Name}: {e.Beschreibung} -> {FuehreAus(regel, e)}");
                     }));
                 }
                 else Log($"{r.Name}: {e.Beschreibung} -> {FuehreAus(r, e)}");
             }
             try { FreigabeAnwenden(e); }
-            catch (Exception ex) { Log($"Freigabe: {e.Beschreibung} -> Fehler: {ex.Message}"); }
+            catch (Exception ex) { Log(T("Freigabe: {0} -> Fehler: {1}", e.Beschreibung, ex.Message)); }
             return verzoegert;
         }
 
@@ -250,17 +251,17 @@ namespace AutoMute.Kern
             if (!verbunden && !wieder) return;
             if (_sys.Gesperrt)
             {
-                if (verbunden) Log($"Freigabe: {e.Beschreibung} -> Rechner ist gesperrt, bleibt stumm");
+                if (verbunden) Log(T("Freigabe: {0} -> Rechner ist gesperrt, bleibt stumm", e.Beschreibung));
                 return;
             }
 
             if (verbunden)
             {
                 bool soll = SollStumm(e.GeraetName);
-                string woher = Status.Stumm(e.GeraetName) == null ? "noch nichts gespeichert" : "wie gespeichert";
+                string woher = Status.Stumm(e.GeraetName) == null ? T("noch nichts gespeichert") : T("wie gespeichert");
                 Merker.Setze(e.GeraetId, false);
                 bool ok = _audio.IstStumm(e.GeraetId) == soll || _audio.SetzeStumm(e.GeraetId, soll);
-                Log($"Freigabe: {e.Beschreibung} -> " + (ok ? (soll ? "stumm" : "Ton an") + $" ({woher})" : "ließ sich nicht umschalten"));
+                Log(T("Freigabe: {0} -> ", e.Beschreibung) + (ok ? (soll ? T("stumm") : T("Ton an")) + $" ({woher})" : T("ließ sich nicht umschalten")));
                 return;
             }
 
@@ -270,7 +271,7 @@ namespace AutoMute.Kern
             if (ziele.Count == 0) return;
             foreach (var g in ziele) Merker.Setze(g.Id, false);
             var an = ziele.Where(g => _audio.SetzeStumm(g.Id, false)).ToList();
-            Log($"Freigabe: {e.Beschreibung} -> " + (an.Count > 0 ? "Ton an: " + string.Join(", ", an.Select(g => g.Name)) : "Stummschaltung ließ sich nicht aufheben"));
+            Log(T("Freigabe: {0} -> ", e.Beschreibung) + (an.Count > 0 ? T("Ton an: ") + string.Join(", ", an.Select(g => g.Name)) : T("Stummschaltung ließ sich nicht aufheben")));
         }
 
         public static bool NamePasst(string name, string filter)
@@ -312,7 +313,7 @@ namespace AutoMute.Kern
         {
             foreach (var b in r.Bedingungen)
             {
-                if (!BedingungErfuellt(b, e)) { grund = "Bedingung nicht erfüllt: " + b.Beschreibung(); return false; }
+                if (!BedingungErfuellt(b, e)) { grund = T("Bedingung nicht erfüllt: ") + b.Beschreibung(); return false; }
             }
             grund = null;
             return true;
@@ -386,7 +387,7 @@ namespace AutoMute.Kern
                     {
                         case AktionTyp.Warten:
                             System.Threading.Thread.Sleep(TimeSpan.FromMilliseconds(Math.Clamp(a.Wert, 0, 60_000)));
-                            teile.Add($"{a.Wert:0} ms gewartet");
+                            teile.Add(T("{0:0} ms gewartet", a.Wert));
                             break;
                         case AktionTyp.Stumm:
                         case AktionTyp.StummAufheben:
@@ -425,8 +426,8 @@ namespace AutoMute.Kern
                                     Merker.Setze(id, false);
                                 }
                             }
-                            string t = a.Typ == AktionTyp.Stumm ? $"{n} Gerät(e) stummgeschaltet" : $"Stummschaltung bei {n} Gerät(en) aufgehoben";
-                            if (ausgelassen.Count > 0) t += $" (freigegeben, bleibt an: {string.Join(", ", ausgelassen)})";
+                            string t = a.Typ == AktionTyp.Stumm ? Tn(n, "{0} Gerät(e) stummgeschaltet") : Tn(n, "Stummschaltung bei {0} Gerät(en) aufgehoben");
+                            if (ausgelassen.Count > 0) t += T(" (freigegeben, bleibt an: {0})", string.Join(", ", ausgelassen));
                             teile.Add(t);
                             break;
                         }
@@ -434,14 +435,14 @@ namespace AutoMute.Kern
                         {
                             var ids = Ziele(a, e);
                             int n = ids.Count(id => _audio.SetzeLautstaerke(id, (float)(Math.Clamp(a.Wert, 0, 100) / 100.0)));
-                            teile.Add($"Lautstärke {a.Wert:0} % bei {n} Gerät(en)");
+                            teile.Add(Tn(n, "Lautstärke {1:0} % bei {0} Gerät(en)", a.Wert));
                             break;
                         }
                     }
                 }
-                catch (Exception ex) { teile.Add($"Fehler bei „{a.Beschreibung()}“: {ex.Message}"); }
+                catch (Exception ex) { teile.Add(T("Fehler bei „{0}“: {1}", a.Beschreibung(), ex.Message)); }
             }
-            return teile.Count == 0 ? "keine Aktion" : string.Join("; ", teile);
+            return teile.Count == 0 ? T("keine Aktion") : string.Join("; ", teile);
         }
     }
 }

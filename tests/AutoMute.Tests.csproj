@@ -9,6 +9,8 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="..\Kern\Audio.cs" />
+    <Compile Include="..\Kern\Sprachen.cs" />
+    <Compile Include="..\Kern\Englisch.cs" />
     <Compile Include="..\Kern\Regeln.cs" />
     <Compile Include="..\Kern\Regelwerk.cs" />
     <Compile Remove="wechsel\**;kontext\**" />

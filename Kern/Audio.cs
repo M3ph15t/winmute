@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.InteropServices;
+using static AutoMute.Kern.Sprachen;
 
 namespace AutoMute.Kern
 {
@@ -26,11 +27,11 @@ namespace AutoMute.Kern
 
         public string StatusText => Status switch
         {
-            1 => "Verbunden",
-            2 => "Deaktiviert",
-            4 => "Nicht vorhanden",
-            8 => "Getrennt",
-            _ => "Unbekannt"
+            1 => T("Verbunden"),
+            2 => T("Deaktiviert"),
+            4 => T("Nicht vorhanden"),
+            8 => T("Getrennt"),
+            _ => T("Unbekannt")
         };
     }
 
@@ -283,7 +284,7 @@ namespace AutoMute.Kern
                 _en = NeuerEnumerator();
                 _client = new Client(this);
                 int hr = _en.RegisterEndpointNotificationCallback(_client);
-                if (hr != 0) throw new COMException("RegisterEndpointNotificationCallback fehlgeschlagen", hr);
+                if (hr != 0) throw new COMException(T("RegisterEndpointNotificationCallback fehlgeschlagen"), hr);
             }
 
             public void Dispose()

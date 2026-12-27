@@ -5,6 +5,7 @@ using System.Windows.Controls;
 using System.Windows.Threading;
 using AutoMute.Kern;
 using Wpf.Ui.Controls;
+using static AutoMute.Kern.Sprachen;
 
 namespace AutoMute.Gui
 {
@@ -23,9 +24,9 @@ namespace AutoMute.Gui
             get
             {
                 var teile = new System.Collections.Generic.List<string> { G.StatusText };
-                if (G.IstStandard) teile.Add("Standardgerät");
-                if (G.Aktiv && G.Lautstaerke != null) teile.Add($"Lautstärke {G.Lautstaerke} %");
-                if (G.Aktiv && G.Stumm == true) teile.Add("stumm");
+                if (G.IstStandard) teile.Add(T("Standardgerät"));
+                if (G.Aktiv && G.Lautstaerke != null) teile.Add(T("Lautstärke {0} %", G.Lautstaerke));
+                if (G.Aktiv && G.Stumm == true) teile.Add(T("stumm"));
                 return string.Join(" · ", teile);
             }
         }
@@ -44,6 +45,7 @@ namespace AutoMute.Gui
             Loaded += (_, _) =>
             {
                 Laden();
+                if (Beispiel.An) return;
                 try
                 {
                     _beobachter ??= new Audio.Beobachter();
@@ -67,13 +69,13 @@ namespace AutoMute.Gui
         {
             try
             {
-                var alle = new Audio().Geraete(AuchGetrennte.IsChecked != true)
+                var alle = GuiZustand.NeuesAudio().Geraete(AuchGetrennte.IsChecked != true)
                     .OrderByDescending(g => g.IstStandard).ThenByDescending(g => g.Aktiv).ThenBy(g => g.Name)
                     .Select(g => new GeraetAnzeige { G = g }).ToList();
                 Wiedergabe.ItemsSource = alle.Where(a => a.G.Fluss == Fluss.Wiedergabe).ToList();
                 Aufnahme.ItemsSource = alle.Where(a => a.G.Fluss == Fluss.Aufnahme).ToList();
             }
-            catch (Exception ex) { Zeige(InfoBarSeverity.Error, "Geräte nicht lesbar", ex.Message); }
+            catch (Exception ex) { Zeige(InfoBarSeverity.Error, T("Geräte nicht lesbar"), ex.Message); }
         }
 
         void Zeige(InfoBarSeverity s, string titel, string text)
@@ -88,15 +90,15 @@ namespace AutoMute.Gui
         {
             if ((sender as FrameworkElement)?.DataContext is not GeraetAnzeige a) return;
             bool stumm = (sender as System.Windows.Controls.Primitives.ToggleButton)?.IsChecked == true;
-            if (!new Audio().SetzeStumm(a.G.Id, stumm, vonHand: true)) Zeige(InfoBarSeverity.Warning, "Nicht möglich", $"„{a.Name}“ ließ sich nicht umschalten.");
+            if (!GuiZustand.SetzeStummVonHand(a.G.Id, stumm)) Zeige(InfoBarSeverity.Warning, T("Nicht möglich"), T("„{0}“ ließ sich nicht umschalten.", a.Name));
             Laden();
         }
 
         void Kopieren_Click(object sender, RoutedEventArgs e)
         {
             if ((sender as FrameworkElement)?.DataContext is not GeraetAnzeige a) return;
-            try { Clipboard.SetText(a.Name); Zeige(InfoBarSeverity.Success, "Kopiert", a.Name); }
-            catch (Exception ex) { Zeige(InfoBarSeverity.Error, "Kopieren fehlgeschlagen", ex.Message); }
+            try { Clipboard.SetText(a.Name); Zeige(InfoBarSeverity.Success, T("Kopiert"), a.Name); }
+            catch (Exception ex) { Zeige(InfoBarSeverity.Error, T("Kopieren fehlgeschlagen"), ex.Message); }
         }
     }
 }

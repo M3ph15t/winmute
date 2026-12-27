@@ -2,13 +2,14 @@
       xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
       xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
-      Title="Dienst und Info"
+      xmlns:local="clr-namespace:AutoMute.Gui"
+      Title="{local:T 'Dienst und Info'}"
       Foreground="{DynamicResource TextFillColorPrimaryBrush}">
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="36,20,36,36" MaxWidth="1100">
-            <TextBlock Text="Dienst und Info" Style="{StaticResource Seitentitel}" />
+            <TextBlock Text="{local:T 'Dienst und Info'}" Style="{StaticResource Seitentitel}" />
 
-            <TextBlock Style="{StaticResource Abschnitt}" Text="Hintergrunddienst" />
+            <TextBlock Style="{StaticResource Abschnitt}" Text="{local:T 'Hintergrunddienst'}" />
             <Border Style="{StaticResource Karte}">
                 <Grid>
                     <Grid.ColumnDefinitions>
@@ -20,30 +21,47 @@
                     <StackPanel Grid.Column="1" VerticalAlignment="Center">
                         <TextBlock x:Name="DienstTitel" FontWeight="SemiBold" />
                         <TextBlock Style="{StaticResource Untertitel}" FontSize="12" Margin="0,2,0,0"
-                                   Text="AutoMute.exe --watch, gestartet von der Aufgabe \AutoMute\Watcher bei der Anmeldung. Lädt Regeländerungen selbst." />
+                                   Text="{local:T 'AutoMute.exe --watch, gestartet von der Aufgabe \\AutoMute\\Watcher bei der Anmeldung. Lädt Regeländerungen selbst.'}" />
                     </StackPanel>
                     <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                        <ui:Button x:Name="StartKnopf" Content="Starten" Icon="{ui:SymbolIcon Play24}" Margin="8,0,0,0" Click="Starten_Click" />
-                        <ui:Button x:Name="NeuKnopf" Content="Neu starten" Icon="{ui:SymbolIcon ArrowClockwise24}" Margin="8,0,0,0" Click="Neustart_Click" />
-                        <ui:Button x:Name="StoppKnopf" Content="Beenden" Icon="{ui:SymbolIcon Stop24}" Margin="8,0,0,0" Click="Beenden_Click" />
+                        <ui:Button x:Name="StartKnopf" Content="{local:T 'Starten'}" Icon="{ui:SymbolIcon Play24}" Margin="8,0,0,0" Click="Starten_Click" />
+                        <ui:Button x:Name="NeuKnopf" Content="{local:T 'Neu starten'}" Icon="{ui:SymbolIcon ArrowClockwise24}" Margin="8,0,0,0" Click="Neustart_Click" />
+                        <ui:Button x:Name="StoppKnopf" Content="{local:T 'Beenden'}" Icon="{ui:SymbolIcon Stop24}" Margin="8,0,0,0" Click="Beenden_Click" />
                     </StackPanel>
                 </Grid>
             </Border>
 
-            <TextBlock Style="{StaticResource Abschnitt}" Text="Aufgabenplanung" />
+            <!-- Überschrift in beiden Sprachen, damit sie jeder findet -->
+            <TextBlock Style="{StaticResource Abschnitt}" Text="Sprache / Language" />
+            <Border Style="{StaticResource Karte}">
+                <StackPanel>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Style="{StaticResource Untertitel}" VerticalAlignment="Center" Margin="0,0,16,0"
+                                   Text="{local:T 'Gilt sofort für Oberfläche und Protokoll. Namen vorhandener Regeln bleiben, wie sie sind.'}" />
+                        <ComboBox x:Name="SprachWahl" Grid.Column="1" Width="250" VerticalAlignment="Center" DisplayMemberPath="Text" SelectedValuePath="Wert"
+                                  AutomationProperties.Name="Sprache / Language" />
+                    </Grid>
+                    <ui:InfoBar x:Name="SprachFehler" Severity="Error" IsClosable="True" IsOpen="False" Margin="0,8,0,0" />
+                </StackPanel>
+            </Border>
+
+            <TextBlock Style="{StaticResource Abschnitt}" Text="{local:T 'Aufgabenplanung'}" />
             <Border Style="{StaticResource Karte}">
                 <StackPanel>
                     <TextBlock TextWrapping="Wrap">
-                        <Run FontWeight="SemiBold" Text="\AutoMute\Watcher" /> – startet den Hintergrunddienst bei der Anmeldung.
+                        <Run FontWeight="SemiBold" Text="\AutoMute\Watcher" /> <Run Text="{local:T '– startet den Hintergrunddienst bei der Anmeldung.'}" />
                     </TextBlock>
                     <TextBlock TextWrapping="Wrap" Margin="0,8,0,0">
-                        <Run FontWeight="SemiBold" Text="\AutoMute\Ereignis ist die Absicherung" /> – ruft beim Sperren und bei Kernel-Power 42/506 (Standby) „AutoMute.exe Aufgabe“ auf.
-                        Das löst alle Regeln mit dem Auslöser „Aufruf von außen“ aus – auch wenn der Dienst nicht läuft.
+                        <Run FontWeight="SemiBold" Text="\AutoMute\Ereignis ist die Absicherung" /> <Run Text="{local:T '– ruft beim Sperren und bei Kernel-Power 42/506 (Standby) „AutoMute.exe Aufgabe“ auf. Das löst alle Regeln mit dem Auslöser „Aufruf von außen“ aus – auch wenn der Dienst nicht läuft.'}" />
                     </TextBlock>
                 </StackPanel>
             </Border>
 
-            <TextBlock Style="{StaticResource Abschnitt}" Text="Dateien" />
+            <TextBlock Style="{StaticResource Abschnitt}" Text="{local:T 'Dateien'}" />
             <Border Style="{StaticResource Karte}">
                 <Grid>
                     <Grid.ColumnDefinitions>
@@ -56,18 +74,18 @@
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
-                    <TextBlock Text="Programm" Margin="0,6,24,6" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                    <TextBlock Text="{local:T 'Programm'}" Margin="0,6,24,6" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                     <TextBlock x:Name="ProgrammPfad" Grid.Column="1" Margin="0,6" TextTrimming="CharacterEllipsis" />
-                    <TextBlock Grid.Row="1" Text="Regeln" Margin="0,6,24,6" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                    <TextBlock Grid.Row="1" Text="{local:T 'Regeln'}" Margin="0,6,24,6" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                     <TextBlock x:Name="RegelPfad" Grid.Row="1" Grid.Column="1" Margin="0,6" TextTrimming="CharacterEllipsis" />
-                    <ui:Button Grid.Row="1" Grid.Column="2" Content="Im Editor öffnen" Appearance="Transparent" MinWidth="150" Click="RegelnOeffnen_Click" />
-                    <TextBlock Grid.Row="2" Text="Protokoll" Margin="0,6,24,6" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                    <ui:Button Grid.Row="1" Grid.Column="2" Content="{local:T 'Im Editor öffnen'}" Appearance="Transparent" MinWidth="150" Click="RegelnOeffnen_Click" />
+                    <TextBlock Grid.Row="2" Text="{local:T 'Protokoll'}" Margin="0,6,24,6" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                     <TextBlock x:Name="LogPfad" Grid.Row="2" Grid.Column="1" Margin="0,6" TextTrimming="CharacterEllipsis" />
-                    <ui:Button Grid.Row="2" Grid.Column="2" Content="Ordner öffnen" Appearance="Transparent" MinWidth="150" Margin="0,4,0,0" Click="Ordner_Click" />
+                    <ui:Button Grid.Row="2" Grid.Column="2" Content="{local:T 'Ordner öffnen'}" Appearance="Transparent" MinWidth="150" Margin="0,4,0,0" Click="Ordner_Click" />
                 </Grid>
             </Border>
 
-            <TextBlock Style="{StaticResource Abschnitt}" Text="Über" />
+            <TextBlock Style="{StaticResource Abschnitt}" Text="{local:T 'Über'}" />
             <Border Style="{StaticResource Karte}">
                 <TextBlock x:Name="Version" TextWrapping="Wrap" />
             </Border>
