@@ -2,6 +2,8 @@
 
 **English** · [Deutsch](README.de.md)
 
+**On Linux?** There is a separate version for PipeWire and KDE Plasma: [AutoMute for Linux](linux/README.md).
+
 Mutes speakers and microphones on Windows according to rules you define – when you lock the PC, on sleep,
 when Bluetooth headphones disconnect and Windows falls back to the speakers, and in any other case you can
 put together from triggers, conditions, and actions. With a Windows 11-style interface (Mica, light/dark

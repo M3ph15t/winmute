@@ -2,6 +2,8 @@
 
 [English](README.md) · **Deutsch**
 
+**Unter Linux?** Für PipeWire und KDE Plasma gibt es eine eigene Fassung: [AutoMute für Linux](linux/README.de.md).
+
 Schaltet unter Windows Lautsprecher und Mikrofone nach frei einstellbaren Regeln stumm – beim Sperren,
 im Standby, wenn sich Bluetooth-Kopfhörer trennen und Windows auf die Lautsprecher zurückfällt, und in
 allem, was sich aus Auslösern, Bedingungen und Aktionen zusammenstellen lässt. Mit einer Oberfläche im

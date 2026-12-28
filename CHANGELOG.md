@@ -1,5 +1,20 @@
 # Changelog / Änderungen
 
+## Linux 1.0.0 – 28.12.2026
+
+**English**
+
+- **First release for Linux** in the folder [`linux/`](linux/README.md): background service and settings window
+  (Python, PySide6) for PipeWire, developed on KDE Plasma 6. Same rules and `regeln.json` format as Windows 2.4.
+- The Windows version stays at 2.4.0.
+
+**Deutsch**
+
+- **Erste Fassung für Linux** im Ordner [`linux/`](linux/README.de.md): Hintergrunddienst und Einstellungsfenster
+  (Python, PySide6) für PipeWire, entwickelt unter KDE Plasma 6. Gleiche Regeln und gleiches Format der `regeln.json`
+  wie Windows 2.4.
+- Die Windows-Fassung bleibt bei 2.4.0.
+
 ## 2.4.0 – 27.12.2026
 
 **English**
